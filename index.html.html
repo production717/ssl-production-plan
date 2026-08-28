@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>SSL Production Hub</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#f4f6fb;--panel:#fff;--ink:#0f172a;--muted:#64748b;--brand:#1e3a8a;--brand2:#2563eb;
+--green:#16a34a;--red:#dc2626;--amber:#d97706;--violet:#7c3aed;--line:#e5e9f2;--r:14px}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);min-height:100vh}
+aside{width:232px;background:#fff;border-right:1px solid var(--line);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;z-index:60}
+.logo{display:flex;align-items:center;gap:11px;padding:18px 16px;border-bottom:1px solid var(--line)}
+.logo .tile{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#db2777);display:flex;align-items:center;justify-content:center;font-size:20px}
+.logo b{font-size:15px}.logo small{display:block;font-size:10px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+.nav{flex:1;overflow-y:auto;padding:12px 10px}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:2px 0;border-radius:10px;color:#5b6472;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.nav a .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;background:#f1f5f9}
+.nav a:hover{background:#f8fafc;color:var(--ink)}
+.nav a.active{background:#eef2ff;color:#4338ca}
+.nav a.active .ic{background:linear-gradient(135deg,#4f46e5,#db2777);color:#fff}
+.sideFoot{padding:14px 16px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted)}
+#mainWrap{margin-left:232px;min-height:100vh}
+.topBar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 24px;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topBar .ttl{font-weight:800;font-size:17px}.topBar .ttl small{display:block;font-weight:500;font-size:11px;color:var(--muted)}
+.syncPill{display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11.5px;font-weight:700;color:var(--muted);cursor:pointer}
+.syncDot{width:8px;height:8px;border-radius:50%;background:#f59e0b}.syncDot.on{background:#22c55e}.syncDot.err{background:#ef4444}
+main{padding:22px 24px 70px;max-width:1500px;margin:0 auto}
+.page{display:none}.page.active{display:block;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
+.pageHead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.pageHead h2{font-size:21px}.pageHead p{color:var(--muted);font-size:12.5px;margin-top:2px;max-width:640px}
+.headBtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.kpi .lbl{font-size:10.5px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.5px}
+.kpi .val{font-size:22px;font-weight:800;margin-top:4px}
+.kpi.blue .val{color:var(--brand2)}.kpi.green .val{color:var(--green)}.kpi.red .val{color:var(--red)}.kpi.amber .val{color:var(--amber)}.kpi.violet .val{color:var(--violet)}.kpi.pink .val{color:#db2777}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:18px}
+.card h3{font-size:14px;font-weight:800;margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card h3 .tag{font-size:10px;padding:3px 9px;border-radius:999px;background:#f1f5f9;color:var(--muted);font-weight:700}
+.tblWrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+th{background:#f8fafc;padding:8px 9px;font-size:10.5px;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);text-align:center;white-space:nowrap}
+td{padding:7px 9px;border:1px solid #eef1f6;text-align:center}
+.num{text-align:right}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.b-green{background:#dcfce7;color:#15803d}.b-red{background:#fee2e2;color:#b91c1c}.b-amber{background:#fef3c7;color:#b45309}
+.b-blue{background:#dbeafe;color:#1d4ed8}.b-gray{background:#e2e8f0;color:#475569}.b-violet{background:#ede9fe;color:#6d28d9}.b-fg{background:#fce7f3;color:#be185d}
+.btn{border:none;border-radius:10px;padding:10px 16px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:linear-gradient(135deg,#4f46e5,#db2777);color:#fff}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:#334155}
+.btn.green{background:#25d366;color:#fff}
+.btn.danger{background:#fee2e2;color:#b91c1c}
+.btn.sm{padding:7px 12px;font-size:11.5px}
+input,select,textarea{padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;background:#fff;width:100%}
+label{font-size:10.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px;text-transform:uppercase}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.dropzone{border:2.5px dashed var(--line);border-radius:var(--r);padding:40px 18px;text-align:center;cursor:pointer;background:#f8fafc}
+.dropzone.drag{border-color:var(--brand2);background:#eff6ff}
+.checkbox-row{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0}
+.checkbox-row label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#334155;text-transform:none;margin:0;cursor:pointer;font-weight:600}
+.checkbox-row input{width:auto}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pill{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer}
+.pill.active{background:linear-gradient(135deg,#4f46e5,#db2777);color:#fff;border-color:transparent}
+.search-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.search-row input,.search-row select{flex:1;min-width:140px}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:start}
+.mcol{background:#f8fafc;border:1px solid var(--line);border-radius:12px}
+.mcolHead{padding:10px 12px;font-size:12px;font-weight:800;color:#fff;display:flex;justify-content:space-between;border-radius:12px 12px 0 0}
+.mc-NP{background:#4f46e5}.mc-FL1{background:#0891b2}.mc-FL2{background:#059669}.mc-SR{background:#d97706}.mc-FB2{background:#db2777}.mc-KON{background:#7c3aed}
+.mcolBody{padding:8px;display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow-y:auto;min-height:60px}
+.jcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px;cursor:pointer}
+.jcard.edd{border-left:4px solid var(--red)}
+.jcard .ssl{font-weight:800;font-size:12px;color:#4338ca}
+.jcard .desc{font-size:11.5px;color:#475569;margin:4px 0 6px}
+.jcard .jc-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px;flex-wrap:wrap;gap:4px}
+.jc-actions{display:flex;gap:6px;margin-top:8px}
+.jc-actions button{flex:1;border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:5px;font-size:11px;font-weight:700;cursor:pointer}
+.urgency-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.uR{background:var(--red)}.uA{background:var(--amber)}.uG{background:var(--green)}.uN{background:#94a3b8}
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:800px;max-height:92vh;overflow:auto;padding:22px}
+.modal h3{font-size:17px;font-weight:800;margin-bottom:16px}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+.psec{border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:12px}
+.psec h4{font-size:11px;font-weight:800;padding:4px 11px;border-radius:999px;display:inline-block;color:#fff;margin-bottom:10px}
+.psCust h4{background:#4f46e5}.psMat h4{background:#059669}.psTime h4{background:#d97706}.psPlan h4{background:#7c3aed}.psRes h4{background:#db2777}
+.ro{background:#f1f5f9;color:#475569;pointer-events:none}
+.auto-box{background:#fef3c7;border:1px solid #fde68a;border-radius:10px;padding:9px;font-size:12px;font-weight:700;text-align:center}
+.auto-box.green{background:#dcfce7;border-color:#bbf7d0}
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:8px;width:92%;max-width:400px}
+.tItem{background:#0f172a;color:#fff;padding:12px 16px;border-radius:10px;font-size:12.5px}
+.tItem.ok{border-left:4px solid #22c55e}.tItem.err{border-left:4px solid #ef4444}.tItem.info{border-left:4px solid #38bdf8}
+.day-band{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.dayChip{padding:6px 13px;border-radius:999px;font-size:11.5px;font-weight:800;border:1.5px solid}
+.dayGroup{border-radius:12px;margin-bottom:16px;overflow:hidden;border:1.5px solid var(--line);background:#fff}
+.dayGroupHead{padding:10px 16px;font-weight:800;font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+table.sum th,table.sum td{border:1px solid #9aa7b8;background:#fff;padding:5px 8px;font-size:12px;text-align:center}
+table.sum th.hMw{background:#4de3ea;color:#000}table.sum th.hTs{background:#b9ef6a;color:#000}
+table.sum th.hBal{color:#d00}table.sum th.hBlue{background:#d9ecf4}table.sum th.hCheck{color:#d00}table.sum th.hYellow{background:#fbf6d3}
+table.sum td.pink{background:#f2d9d6}table.sum td.blue{background:#d9ecf4}table.sum td.rk{background:#f3f4f6;font-weight:800}
+.eddAlert{background:#fef2f2;border:1px solid #fecaca;border-left:4px solid var(--red);border-radius:10px;padding:11px 14px;margin-bottom:8px;font-size:12.5px;font-weight:700;color:#991b1b;cursor:pointer}
+.cap-ok{color:var(--green);font-weight:800}.cap-over{color:var(--red);font-weight:800}
+.muted{color:var(--muted);font-size:12px}
+.link-btn{background:none;border:none;color:var(--brand2);cursor:pointer;font-size:12px;font-weight:700;padding:3px 5px}
+.link-btn.danger{color:var(--red)}
+.statStrip{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.statStrip b{color:var(--ink)}
+#bottomNav{display:none}
+@media(max-width:900px){aside{display:none}#mainWrap{margin-left:0}main{padding:14px 12px 90px}
+ .grid2,.grid3,.grid4{grid-template-columns:1fr 1fr}
+ #bottomNav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:80;overflow-x:auto;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ #bottomNav::-webkit-scrollbar{display:none}
+ #bottomNav a{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 10px;border-radius:10px;color:var(--muted);font-size:9.5px;font-weight:700;cursor:pointer;min-width:54px;text-decoration:none}
+ #bottomNav a .ic{font-size:17px}#bottomNav a.active{color:#4338ca;background:#eef2ff}}
+@media print{aside,#bottomNav,.topBar,.headBtns,.pills,.search-row{display:none!important}main{padding:0}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<aside>
+ <div class="logo"><div class="tile">🏭</div><div><b>SSL Production</b><small>Planning &amp; Control • v8</small></div></div>
+ <nav class="nav">
+  <a data-page="dashboard" class="active"><span class="ic">📊</span>Dashboard</a>
+  <a data-page="import"><span class="ic">📥</span>Import Sales Data</a>
+  <a data-page="jobs"><span class="ic">📋</span>Job Master</a>
+  <a data-page="board"><span class="ic">🖨️</span>Machine Scheduling</a>
+  <a data-page="scheduled"><span class="ic">🗓</span>Scheduled</a>
+  <a data-page="vs"><span class="ic">⚖️</span>Plan vs Actual</a>
+  <a data-page="summary"><span class="ic">🧮</span>Summary</a>
+  <a data-page="logs"><span class="ic">⏱</span>Production Log</a>
+  <a data-page="reports"><span class="ic">📑</span>Reports</a>
+  <a data-page="settings"><span class="ic">⚙️</span>Settings</a>
+ </nav>
+ <div class="sideFoot">Data stored locally • 16 hrs/machine/day</div>
+</aside>
+<div id="mainWrap">
+ <div class="topBar"><div class="ttl" id="topTitle">Dashboard<small id="topDate"></small></div>
+  <div style="display:flex;gap:8px;align-items:center">
+   <div class="syncPill" onclick="go('settings')"><span class="syncDot" id="syncDot"></span><span id="syncTxt">Local</span></div>
+   <button class="btn primary sm" onclick="go('import')">＋ Import</button></div></div>
+<main>
+<!-- DASHBOARD -->
+<section class="page active" id="page-dashboard">
+ <div class="pageHead"><div><h2>Production Dashboard</h2><p id="dash-date"></p></div>
+  <div class="headBtns"><button class="btn green sm" onclick="shareDashboard()">📸 Screenshot</button>
+  <button class="btn ghost sm" onclick="waShare(dashWAText())">📲 WhatsApp</button></div></div>
+ <div class="kpis" id="kpiRow"></div>
+ <div class="grid2">
+  <div class="card"><h3>🖨️ Machine-wise Output &amp; Efficiency</h3><div class="tblWrap" id="dashMachines"></div></div>
+  <div class="card"><h3>⏰ Shift-wise Production</h3><div class="tblWrap" id="dashShifts"></div></div></div>
+ <div class="grid2">
+  <div class="card" onclick="openStatusDetails()" style="cursor:pointer"><h3>📌 Job Status Breakdown <span class="tag">tap for details</span></h3><div id="dashStatus"></div></div>
+  <div class="card"><h3>🚨 Delivery Risk</h3><div class="tblWrap" id="dashRisk"></div></div></div>
+</section>
+<!-- IMPORT -->
+<section class="page" id="page-import">
+ <div class="pageHead"><div><h2>Import Sales Data</h2><p>Upload PENDING ORDER Excel → auto-map → pull <b>PP</b> jobs.</p></div></div>
+ <div class="card">
+  <div class="dropzone" id="dropzone"><div style="font-size:38px">📂</div><h4 style="margin:8px 0 4px">Drop Excel or tap to browse</h4><p class="muted">.xlsx / .xls / .csv — scans all sheets</p><input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden></div>
+  <div class="checkbox-row">
+   <label><input type="checkbox" id="incPP" checked> PP</label>
+   <label><input type="checkbox" id="incWIP"> WIP</label>
+   <label><input type="checkbox" id="incRFD"> RFD</label>
+   <label><input type="checkbox" id="skipDup" checked> Skip duplicates</label></div>
+  <div id="importResult"></div></div>
+</section>
+<!-- JOBS -->
+<section class="page" id="page-jobs">
+ <div class="pageHead"><div><h2>Job Master</h2></div>
+  <div class="headBtns"><button class="btn ghost sm" onclick="expExcel([['jobsTable','Jobs']],'SSL_JobMaster_'+todayISO()+'.xlsx')">⬇ Excel</button>
+  <button class="btn primary sm" onclick="openJobModal()">＋ Add Job</button></div></div>
+ <div class="card"><div class="search-row">
+   <input id="jobSearch" placeholder="🔍 Search…" oninput="renderJobs()">
+   <select id="jobMcF" onchange="renderJobs()"><option value="">All Machines</option></select>
+   <select id="jobStF" onchange="renderJobs()"><option value="">All Status</option><option>Pending</option><option>Production Started</option><option>Production Completed</option><option>On Hold</option></select></div>
+  <div class="tblWrap"><table id="jobsTable"></table></div>
+  <div class="statStrip" id="jobsStat"></div></div>
+</section>
+<!-- BOARD -->
+<section class="page" id="page-board">
+ <div class="pageHead"><div><h2>Machine Scheduling</h2><p>Unscheduled jobs only. Click card → schedule. Drag between machines.</p></div></div>
+ <div class="search-row"><input id="bSearch" placeholder="🔍 Search…" oninput="renderBoard()">
+  <select id="bStatus" onchange="renderBoard()" style="max-width:180px"><option value="">All Unscheduled</option><option value="edd">🚨 Over EDD</option></select></div>
+ <div class="pills" id="boardPills"></div>
+ <div class="board" id="board"></div>
+</section>
+<!-- SCHEDULED -->
+<section class="page" id="page-scheduled">
+ <div class="pageHead"><div><h2>Scheduled (Plan)</h2><p>Pending → Started → Completed. Excess over PO = FG.</p></div>
+  <div class="headBtns"><button class="btn ghost sm" onclick="window.print()">🖨 Print</button></div></div>
+ <div class="search-row"><input id="sSearch" placeholder="🔍 Search…" oninput="renderScheduled()">
+  <select id="sMc" onchange="renderScheduled()"><option value="">All Machines</option></select>
+  <select id="sSt" onchange="renderScheduled()"><option value="">All Status</option><option>Pending</option><option>Production Started</option><option>Production Completed</option></select></div>
+ <div class="day-band" id="sDayChips"></div>
+ <div id="scheduledBody"></div>
+</section>
+<!-- PLAN VS ACTUAL -->
+<section class="page" id="page-vs">
+ <div class="pageHead"><div><h2>Plan vs Actual</h2><p>Plan date vs completion date, planned vs produced, variance.</p></div>
+  <div class="headBtns">
+   <button class="btn green sm" onclick="expExcel([['vsSummary','Summary'],['vsTable','PlanVsActual']],'SSL_PlanVsActual_'+todayISO()+'.xlsx')">⬇ Excel</button>
+   <button class="btn ghost sm" onclick="exportPDF(['vsKpis','cardVSSum','cardVSTable'],'SSL_PlanVsActual_'+todayISO()+'.pdf')">📄 PDF</button>
+   <button class="btn ghost sm" onclick="waShare(vsWAText())">📲 WhatsApp</button></div></div>
+ <div class="kpis" id="vsKpis"></div>
+ <div class="card" id="cardVSSum"><h3>Machine Summary</h3><div class="tblWrap" id="vsSummary"></div></div>
+ <div class="card" id="cardVSTable"><h3>Job-wise</h3>
+  <div class="search-row"><input id="vsSearch" placeholder="🔍 Search…" oninput="renderVS()">
+   <select id="vsMc" onchange="renderVS()"><option value="">All Machines</option></select>
+   <select id="vsRes" onchange="renderVS()"><option value="">All Results</option><option>Completed On Time</option><option>Completed Delayed</option><option>In Progress</option><option>Overdue (didn't run)</option><option>Not Started</option></select></div>
+  <div class="tblWrap"><table id="vsTable"></table></div></div>
+</section>
+<!-- SUMMARY -->
+<section class="page" id="page-summary">
+ <div class="pageHead"><div><h2>Planning Summary</h2><p id="sumWeekLbl"></p></div>
+  <div class="headBtns">
+   <button class="btn green sm" onclick="expSummaryExcel()">⬇ Excel</button>
+   <button class="btn ghost sm" onclick="expSummaryPDF()">📄 PDF</button>
+   <button class="btn ghost sm" onclick="waShare(summaryWAText())">📲 WhatsApp</button>
+   <label style="margin:0">Cap h/d</label><input type="number" id="capHrs" value="16" style="width:76px" onchange="setCap(this.value)">
+   <button class="btn ghost sm" onclick="window.print()">🖨</button></div></div>
+ <div class="kpis" id="sumKpis"></div>
+ <div class="card" id="cardSumMaster"><h3>Total Pending Order MIS</h3><div class="tblWrap" id="sumMaster"></div></div>
+ <div class="card" id="cardSumDays"><h3>📅 Day-wise This Week</h3><div class="day-band" id="sumDayBand"></div><div class="tblWrap" id="sumDays"></div></div>
+ <div class="grid2">
+  <div class="card" id="cardSumMW"><h3 id="mwTitle">Mon–Wed Plan</h3><div class="tblWrap" id="sumMW"></div></div>
+  <div class="card" id="cardSumTS"><h3 id="tsTitle">Thu–Sat Plan</h3><div class="tblWrap" id="sumTS"></div></div></div>
+ <div class="card" id="cardSumDetail"><h3>🖨️ Machine-wise Complete Details</h3><div class="pills" id="sumMcTabs"></div><div class="tblWrap" id="sumDetail"></div></div>
+ <div class="card" onclick="openEDDDetails()" style="cursor:pointer"><h3>🚨 Over EDD <span class="tag">tap for details</span></h3><div id="sumEDD"></div></div>
+</section>
+<!-- LOGS -->
+<section class="page" id="page-logs">
+ <div class="pageHead"><div><h2>Production Log</h2></div>
+  <div class="headBtns"><button class="btn ghost sm" onclick="expExcel([['logsTable','Log']],'SSL_ProductionLog_'+todayISO()+'.xlsx')">⬇ Excel</button>
+  <button class="btn primary sm" onclick="openLogModal()">＋ Entry</button></div></div>
+ <div class="card"><div class="search-row">
+   <select id="logMcF" onchange="renderLogs()"><option value="">All Machines</option></select>
+   <select id="logShF" onchange="renderLogs()"><option value="">All Shifts</option><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option><option>Shift G</option></select>
+   <input type="date" id="logDateF" onchange="renderLogs()" style="max-width:180px"></div>
+  <div class="tblWrap"><table id="logsTable"></table></div></div>
+</section>
+<!-- REPORTS -->
+<section class="page" id="page-reports">
+ <div class="pageHead"><div><h2>Reports</h2><p>From–To date filter + export to Excel / PDF / WhatsApp / Email.</p></div>
+  <div class="headBtns">
+   <button class="btn green sm" onclick="expExcel([['repMachines','Machines'],['repShifts','Shifts'],['repJobs','Jobs']],'SSL_Reports_'+todayISO()+'.xlsx')">⬇ Excel</button>
+   <button class="btn ghost sm" onclick="exportPDF(['cardRepM','cardRepS','cardRepJ'],'SSL_Reports_'+todayISO()+'.pdf')">📄 PDF</button>
+   <button class="btn ghost sm" onclick="waShare(repWAText())">📲 WhatsApp</button>
+   <button class="btn ghost sm" onclick="mailShare('SSL Production Report '+dmy(todayISO()),repWAText())">📧 Email</button>
+   <button class="btn ghost sm" onclick="window.print()">🖨</button></div></div>
+ <div class="card"><h3>📅 Date Range</h3>
+  <div class="search-row"><div><label>From</label><input type="date" id="repFrom" onchange="renderReports()"></div>
+  <div><label>To</label><input type="date" id="repTo" onchange="renderReports()"></div>
+  <button class="btn ghost sm" style="align-self:end" onclick="$('repFrom').value='';$('repTo').value='';renderReports()">✖ Clear</button></div></div>
+ <div class="card" id="cardRepM"><h3>Machine Production (in range)</h3><div class="tblWrap" id="repMachines"></div></div>
+ <div class="card" id="cardRepS"><h3>Shift Production (in range)</h3><div class="tblWrap" id="repShifts"></div></div>
+ <div class="card" id="cardRepJ"><h3>Job Status List (in range)</h3><div class="tblWrap" id="repJobs"></div></div>
+</section>
+<!-- SETTINGS -->
+<section class="page" id="page-settings">
+ <div class="pageHead"><div><h2>Settings &amp; Backup</h2></div></div>
+ <div class="grid2">
+  <div class="card"><h3>💾 Backup</h3><div style="display:flex;flex-direction:column;gap:10px">
+   <button class="btn primary" onclick="exportBackup()">⬇ Download Backup (JSON)</button>
+   <button class="btn ghost" onclick="document.getElementById('restoreInput').click()">⬆ Restore</button>
+   <input type="file" id="restoreInput" accept=".json" hidden onchange="restoreBackup(this.files[0])"></div></div>
+  <div class="card"><h3>☁️ Cloud Sync (Firebase)</h3><p class="muted" style="margin-bottom:8px">Paste config to sync across devices.</p>
+   <textarea id="fbConfig" rows="4" placeholder='{"apiKey":"…","databaseURL":"https://….firebaseio.com","projectId":"…"}'></textarea>
+   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary sm" onclick="saveFirebaseConfig()">🔗 Connect</button>
+   <button class="btn danger sm" onclick="disconnectSync()">Disconnect</button></div></div>
+  <div class="card"><h3>📤 Share Defaults</h3>
+   <label>WhatsApp No. (country code)</label><input id="shWa" onchange="saveShare()" placeholder="919876543210">
+   <label style="margin-top:10px">Email To (comma separated)</label><input id="shEmail" onchange="saveShare()" placeholder="mgr@co.com, ppc@co.com"></div>
+  <div class="card"><h3>🧪 Data</h3><div style="display:flex;flex-direction:column;gap:10px">
+   <button class="btn ghost" onclick="loadDemo()">🎬 Load Sample Data</button>
+   <button class="btn danger" onclick="clearAll()">🗑 Clear All</button></div></div></div>
+</section>
+</main>
+</div>
+<nav id="bottomNav">
+ <a data-page="dashboard" class="active"><span class="ic">📊</span>Dash</a>
+ <a data-page="import"><span class="ic">📥</span>Import</a>
+ <a data-page="jobs"><span class="ic">📋</span>Jobs</a>
+ <a data-page="board"><span class="ic">🖨️</span>Schedule</a>
+ <a data-page="scheduled"><span class="ic">🗓</span>Plan</a>
+ <a data-page="vs"><span class="ic">⚖️</span>Actual</a>
+ <a data-page="summary"><span class="ic">🧮</span>Summary</a>
+ <a data-page="logs"><span class="ic">⏱</span>Log</a>
+ <a data-page="reports"><span class="ic">📑</span>Reports</a>
+ <a data-page="settings"><span class="ic">⚙️</span>Setup</a>
+</nav>
+<!-- PLAN MODAL -->
+<div class="overlay" id="planOverlay"><div class="modal">
+ <h3>🗓 Schedule Job <span class="badge b-blue" id="pTitleCode"></span></h3>
+ <div class="psec psCust"><h4>Customer Requirement</h4>
+  <div class="grid4"><div><label>SSL Code</label><input id="pSsl" class="ro" readonly></div>
+  <div><label>ERP Job Card</label><input id="pWo" class="ro" readonly></div>
+  <div><label>Job Card (manual)</label><input id="pJobcard"></div>
+  <div><label>PO Qty</label><input id="pQty" class="ro" readonly></div></div>
+  <div style="margin-top:10px"><label>Description / Size</label><input id="pDesc" class="ro" readonly></div></div>
+ <div class="psec psMat"><h4>Material Requirement</h4>
+  <div class="grid4"><div><label>Supplier</label><input id="pSup" class="ro" readonly></div>
+  <div><label>Type</label><input id="pType" class="ro" readonly></div>
+  <div><label>W mm</label><input id="pWmm" class="ro" readonly></div>
+  <div><label>Ups/Ac</label><input id="pUps" type="number"></div></div>
+  <div class="grid4" style="margin-top:10px"><div><label>Prod. Lg (m)</label><input id="pProdlg" type="number" oninput="autoWaste();planPreview()"></div>
+  <div><label>Wast Lg (auto 5%)</label><input id="pWastlg" type="number" oninput="planPreview()"></div>
+  <div><label>Total Lg</label><div class="auto-box" id="pTotallg">0</div></div>
+  <div style="display:flex;gap:8px"><div style="flex:1"><label>Die</label><input id="pDie" type="number"></div><div style="flex:1"><label>Col</label><input id="pColour" type="number"></div></div></div></div>
+ <div class="psec psTime"><h4 id="pTimeTitle">Production Time</h4>
+  <div class="grid4"><div><label>Speed</label><input id="pSpeed" type="number" oninput="planPreview()"></div>
+  <div><label>Set</label><input id="pSet" type="number" oninput="planPreview()"></div>
+  <div><label>Chang</label><input id="pChang" type="number" oninput="planPreview()"></div>
+  <div><label>Pro (min)</label><div class="auto-box" id="pPromin">0</div></div></div>
+  <div class="grid4" style="margin-top:10px"><div><label>Total Min</label><div class="auto-box" id="pMin">0</div></div>
+  <div><label>Hours</label><div class="auto-box green" id="pHr">0</div></div><div></div><div></div></div></div>
+ <div class="psec psPlan"><h4>Production Scheduling — PLAN</h4>
+  <div class="grid4"><div><label>Plan Date *</label><input id="pDate" type="date"></div>
+  <div><label>From</label><input id="pFrom" type="time"></div>
+  <div><label>To</label><input id="pTo" type="time"></div>
+  <div><label>Plan Qty</label><input id="pPqty" type="number"></div></div>
+  <div style="margin-top:10px"><label>Remarks</label><input id="pPrem"></div></div>
+ <div class="psec psRes"><h4>Production Results — Dates</h4>
+  <div class="grid4"><div><label>Start Date</label><input id="pProdStart" type="date"></div>
+  <div><label>Completed Date</label><input id="pProdComplete" type="date"></div>
+  <div><label>Auto Start</label><div class="auto-box" id="pAutoStart">—</div></div>
+  <div><label>Auto Complete</label><div class="auto-box green" id="pAutoComplete">—</div></div></div></div>
+ <div class="modal-foot"><button class="btn danger" id="pClearBtn" onclick="clearPlan()" style="display:none">✖ Un-schedule</button>
+ <button class="btn ghost" onclick="closeModal('planOverlay')">Cancel</button>
+ <button class="btn primary" onclick="savePlan()">💾 Schedule</button></div></div></div>
+<!-- LOG MODAL -->
+<div class="overlay" id="logOverlay"><div class="modal">
+ <h3>⏱ Production Entry</h3>
+ <div class="grid3"><div><label>Date *</label><input type="date" id="lDate"></div>
+ <div><label>Shift *</label><select id="lShift"><option>Shift 1</option><option>Shift 2</option><option>Shift 3</option><option>Shift G</option></select></div>
+ <div><label>Machine *</label><select id="lMc" onchange="fillLogJobs()"></select></div></div>
+ <div style="margin-top:10px"><label>Job *</label><select id="lJob" onchange="logJobInfo()"></select><p class="muted" id="lInfo" style="margin:6px 0"></p></div>
+ <div class="grid3"><div><label>Prod Qty *</label><input id="lProd" type="number" oninput="logJobInfo()"></div>
+ <div><label>Rejected</label><input id="lRej" type="number" value="0"></div>
+ <div><label>Operator</label><input id="lOp"></div></div>
+ <div style="margin-top:10px"><label>Remarks</label><input id="lRem"></div>
+ <div class="modal-foot"><button class="btn ghost" onclick="closeModal('logOverlay')">Cancel</button>
+ <button class="btn primary" onclick="saveLog()">💾 Save</button></div></div></div>
+<!-- JOB MODAL -->
+<div class="overlay" id="jobOverlay"><div class="modal">
+ <h3 id="jobModalTitle">Add Job</h3>
+ <div class="grid3"><div><label>Work Order</label><input id="jWo"></div>
+ <div><label>Login Date</label><input id="jLogin" placeholder="dd.mm.yyyy"></div>
+ <div><label>SSL Code *</label><input id="jSsl"></div></div>
+ <div style="margin-top:10px"><label>Description *</label><input id="jDesc"></div>
+ <div class="grid4" style="margin-top:10px"><div><label>PO Qty *</label><input id="jQty" type="number"></div>
+ <div><label>Supply Date</label><input id="jSupply" placeholder="dd.mm.yyyy"></div>
+ <div><label>Meters</label><input id="jMtrs" type="number"></div>
+ <div><label>Machine *</label><select id="jMc"></select></div></div>
+ <div class="modal-foot"><button class="btn ghost" onclick="closeModal('jobOverlay')">Cancel</button>
+ <button class="btn primary" onclick="saveJob()">💾 Save</button></div></div></div>
+<!-- DETAIL MODAL -->
+<div class="overlay" id="detailOverlay"><div class="modal">
+ <h3 id="detailTitle">Details</h3><div class="tblWrap" id="detailBody"></div>
+ <div class="modal-foot"><button class="btn ghost" onclick="closeModal('detailOverlay')">Close</button></div></div></div>
+<div id="toast"></div>
+<script>
+/* ================= CONFIG ================= */
+const LS_KEY='ssl_prod_hub_v7';
+const MACHINES=[
+ {name:'Flexo Nilpeter',key:'NP',cls:'mc-NP',speed:30},
+ {name:'Flexo WBT-1',key:'FL1',cls:'mc-FL1',speed:30},
+ {name:'Flexo WBT-2',key:'FL2',cls:'mc-FL2',speed:82},
+ {name:'Semi Rotary',key:'SR',cls:'mc-SR',speed:64},
+ {name:'Semi Rotary RK',key:'FB',cls:'mc-FB2',speed:64},
+ {name:'Konica Digital',key:'KON',cls:'mc-KON',speed:25}];
+const MC_MAP={'NP':'Flexo Nilpeter','FL1':'Flexo WBT-1','FL-1':'Flexo WBT-1','FL2':'Flexo WBT-2','FL-2':'Flexo WBT-2','SR':'Semi Rotary','FB2':'Semi Rotary RK','FB':'Semi Rotary RK','FB-2':'Semi Rotary RK','KONICA':'Konica Digital'};
+const SHIFTS=['Shift 1','Shift 2','Shift 3','Shift G'];
+const DAY_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAY_HEX=['#2563eb','#16a34a','#d97706','#db2777','#7c3aed','#ea580c'];
+let state={jobs:[],logs:[],settings:{capHrs:16,share:{wa:'',email:''}}};
+let editingJobId=null,planJobId=null,boardMcFilter='',sumMc='NP';
+/* ================= UTILS ================= */
+const $=id=>document.getElementById(id);
+function save(){state.updatedAt=Date.now();localStorage.setItem(LS_KEY,JSON.stringify(state));schedulePush();}
+function load(){try{const d=JSON.parse(localStorage.getItem(LS_KEY));if(d&&d.jobs){state=d;state.settings=state.settings||{capHrs:16,share:{}};state.settings.share=state.settings.share||{wa:'',email:''};}}catch(e){}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function fmt(n){return Math.round(n||0).toLocaleString('en-IN');}
+function f1(n){return (n||0).toFixed(1);}
+function parseNum(v){if(v==null||v==='')return 0;const n=parseFloat(String(v).replace(/[,\s]/g,'').replace(/-/g,''));return isNaN(n)?0:n;}
+function normStr(s){return String(s==null?'':s).trim().toUpperCase().replace(/\s+/g,' ');}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function parseDateDMY(s){if(!s)return null;const m=String(s).match(/(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})/);if(!m)return null;let y=+m[3];if(y<100)y+=2000;if(y<2000||y>2100)return null;const d=new Date(y,+m[2]-1,+m[1]);d.setHours(0,0,0,0);return d;}
+function daysLeft(s){const d=parseDateDMY(s);if(!d)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/864e5);}
+function todayISO(){return new Date().toISOString().slice(0,10);}
+function iso(off){const d=new Date();d.setDate(d.getDate()+off);return d.toISOString().slice(0,10);}
+function diffDays(a,b){if(!a||!b)return null;return Math.round((new Date(a+'T00:00')-new Date(b+'T00:00'))/864e5);}
+function dmy(x){if(!x)return '—';const d=new Date(x+'T00:00');return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear();}
+function toast(msg,type='ok'){const t=document.createElement('div');t.className='tItem '+type;t.innerHTML=msg;$('toast').appendChild(t);setTimeout(()=>t.remove(),4000);}
+function closeModal(id){$(id).classList.remove('open');}
+function go(p){document.querySelectorAll('[data-page]').forEach(a=>a.classList.toggle('active',a.dataset.page===p));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+p));renderAll();window.scrollTo(0,0);}
+/* ================= HELPERS ================= */
+function machineOf(j){return MACHINES.some(m=>m.name===j.machine)?j.machine:'Flexo WBT-2';}
+function mOf(j){return MACHINES.find(m=>m.name===machineOf(j));}
+function jobMetrics(j){const m=mOf(j);const prodLg=+j.rMts||0,wastLg=+j.wastLg||0,totalLg=prodLg+wastLg;
+ const speed=+j.speedPlan||m.speed||30;const set=j.setMin!=null&&j.setMin!==''?+j.setMin:30;const chang=j.changMin!=null&&j.changMin!==''?+j.changMin:15;
+ const proMin=speed>0?totalLg/speed:0,min=set+proMin+chang;return{prodLg,wastLg,totalLg,speed,set,chang,proMin,min,hrs:min/60};}
+function producedOf(id){return state.logs.filter(l=>l.jobId===id).reduce((a,l)=>a+(+l.prodQty||0),0);}
+function rejectedOf(id){return state.logs.filter(l=>l.jobId===id).reduce((a,l)=>a+(+l.rejQty||0),0);}
+function fgQty(j){const ex=producedOf(j.id)-(+j.prodQty||0);return ex>0?ex:0;}
+function jobStatus(j){if(j.hold)return 'On Hold';const p=producedOf(j.id),po=+j.prodQty||0;if(po>0&&p>=po)return 'Production Completed';if(p>0)return 'Production Started';return 'Pending';}
+function statusBadge(s){const m={'Pending':'b-amber','Production Started':'b-blue','Production Completed':'b-green','On Hold':'b-gray'};return '<span class="badge '+(m[s]||'b-gray')+'">'+s+'</span>';}
+function isOverEDD(j){const d=parseDateDMY(j.supplyDate);const t=new Date();t.setHours(0,0,0,0);return !!(d&&d<t&&jobStatus(j)!=='Production Completed');}
+function getWeek(ref){const d=new Date(ref);d.setHours(0,0,0,0);const dow=(d.getDay()+6)%7;const mon=new Date(d);mon.setDate(d.getDate()-dow);return [0,1,2,3,4,5].map(i=>{const x=new Date(mon);x.setDate(mon.getDate()+i);return x;});}
+function isoOf(d){return d.toISOString().slice(0,10);}
+function dayIdxOfISO(x){return (new Date(x+'T00:00').getDay()+6)%7;}
+function agg(a){return{n:a.length,die:a.reduce((s,j)=>s+(+j.die||0),0),col:a.reduce((s,j)=>s+(+j.colourCount||0),0),m:a.reduce((s,j)=>s+jobMetrics(j).totalLg,0),h:a.reduce((s,j)=>s+jobMetrics(j).hrs,0)};}
+function vsResult(j){const st=jobStatus(j);if(st==='Production Completed'&&j.prodCompleteDate){const d=diffDays(j.prodCompleteDate,j.planDate);return{key:d<=0?'ontime':'delayed',label:d<=0?'Completed On Time':'Completed Delayed',variance:d};}
+ if(st==='Production Started')return{key:'inprogress',label:'In Progress',variance:null};
+ if(j.planDate&&diffDays(todayISO(),j.planDate)>0)return{key:'overdue',label:"Overdue (didn't run)",variance:null};
+ return{key:'notstarted',label:'Not Started',variance:null};}
+function vsStats(){let c=0,ot=0,dl=0,od=0,ip=0,ns=0,ds=0,dn=0;state.jobs.filter(j=>j.scheduled).forEach(j=>{const r=vsResult(j);if(r.key==='ontime'){c++;ot++;}else if(r.key==='delayed'){c++;dl++;ds+=r.variance;dn++;}else if(r.key==='overdue')od++;else if(r.key==='inprogress')ip++;else ns++;});return{c,ot,dl,od,ip,ns,otp:c?Math.round(ot/c*100):0,avg:dn?(ds/dn).toFixed(1):'0'};}
+function computeSummary(){const week=getWeek(new Date());const rows=MACHINES.map(m=>{const jobs=state.jobs.filter(j=>machineOf(j)===m.name&&!j.hold&&jobStatus(j)!=='Production Completed');const inD=ds=>agg(jobs.filter(j=>j.planDate&&ds.some(d=>j.planDate===isoOf(d))));const pend=agg(jobs),mw=inD(week.slice(0,3)),ts=inD(week.slice(3));return{m,pend,mw,ts,bal:{n:pend.n-mw.n-ts.n,m:pend.m-mw.m-ts.m},weekAgg:week.map(d=>agg(jobs.filter(j=>j.planDate===isoOf(d))))};});return{week,rows};}
+/* ================= SYNC ================= */
+let db=null,syncOn=false,pushTimer=null;
+let DEVICE_ID=localStorage.getItem('ssl_device_id');if(!DEVICE_ID){DEVICE_ID='dev_'+uid();localStorage.setItem('ssl_device_id',DEVICE_ID);}
+function setSync(m){const d=$('syncDot');d.className='syncDot';if(m==='on')d.classList.add('on');if(m==='err')d.classList.add('err');$('syncTxt').textContent=m==='on'?'Synced':m==='err'?'Sync err':'Local';}
+function schedulePush(){clearTimeout(pushTimer);pushTimer=setTimeout(()=>{if(syncOn&&db)pushRemote(false);},900);}
+function pushRemote(manual){if(!syncOn||!db)return;state.updatedAt=Date.now();db.ref('ssl_prod_hub/data').set({jobs:state.jobs,logs:state.logs,settings:state.settings,updatedAt:state.updatedAt,deviceId:DEVICE_ID}).then(()=>{setSync('on');if(manual)toast('☁️ Synced');}).catch(()=>{setSync('err');});}
+function initSync(){const cfgStr=localStorage.getItem('ssl_firebase_config');if(!cfgStr){setSync('local');return;}try{if(typeof firebase==='undefined'){setSync('local');return;}const cfg=JSON.parse(cfgStr);if(!cfg.databaseURL){setSync('local');return;}if(!firebase.apps.length)firebase.initializeApp(cfg);db=firebase.database();syncOn=true;setSync('on');
+ db.ref('ssl_prod_hub/data').on('value',s=>{const r=s.val();if(!r)return;if((r.updatedAt||0)>(state.updatedAt||0)&&r.deviceId!==DEVICE_ID){state.jobs=r.jobs||[];state.logs=r.logs||[];state.settings=r.settings||state.settings;state.updatedAt=r.updatedAt;localStorage.setItem(LS_KEY,JSON.stringify(state));renderAll();setSync('on');}});}catch(e){setSync('err');}}
+function saveFirebaseConfig(){try{const c=JSON.parse($('fbConfig').value.trim());if(!c.databaseURL){toast('Need databaseURL','err');return;}localStorage.setItem('ssl_firebase_config',$('fbConfig').value.trim());location.reload();}catch(e){toast('Invalid JSON','err');}}
+function disconnectSync(){localStorage.removeItem('ssl_firebase_config');location.reload();}
+function saveShare(){state.settings.share.wa=$('shWa').value.trim();state.settings.share.email=$('shEmail').value.trim();save();toast('💾 Share settings saved');}
+/* ================= EXPORT ENGINE ================= */
+function getTableEl(id){const el=$(id);if(!el)return null;return el.tagName==='TABLE'?el:el.querySelector('table');}
+function expExcel(pairs,fname){try{const wb=XLSX.utils.book_new();let added=0;
+ pairs.forEach(p=>{const t=getTableEl(p[0]);if(t){const ws=XLSX.utils.table_to_sheet(t);XLSX.utils.book_append_sheet(wb,ws,p[1]);added++;}});
+ if(!added){toast('Nothing to export','err');return;}XLSX.writeFile(wb,fname);toast('⬇ Excel downloaded');}catch(e){toast('Excel failed: '+e.message,'err');}}
+function expSummaryExcel(){try{const wb=XLSX.utils.book_new();
+ [['sumMaster','MIS'],['sumDays','DayWise'],['sumMW','Mon-Wed'],['sumTS','Thu-Sat']].forEach(p=>{const t=getTableEl(p[0]);if(t)XLSX.utils.book_append_sheet(wb,XLSX.utils.table_to_sheet(t),p[1]);});
+ MACHINES.forEach(m=>{const isDie=m.key==='SR'||m.key==='FB';
+  const head=['SSL Code','ERP Job Card','SIZE','QTY','Supplier','Type','W mm','Prod Lg','Wast Lg','Total Lg'].concat(isDie?['UPS']:[]).concat(['SPEED','SET','PRO','CHANG','MIN','HR','Plan Dt','From-To','Plan Qty','Plan Remarks','Done Dt','Done Qty','Login','Supply']);
+  const aoa=[['GUPTHA - ( PPC In-Charg)'],[],head];
+  state.jobs.filter(j=>machineOf(j)===m.name&&!j.hold&&jobStatus(j)!=='Production Completed').forEach(j=>{const mt=jobMetrics(j);
+   const row=[j.sslCode,j.wo||'',(j.labelWidth||'')+'X'+(j.labelLength||''),j.prodQty,j.supplier||'',(j.rmType||'')+(j.type||''),j.rmWidth||'',Math.round(mt.prodLg),Math.round(mt.wastLg),Math.round(mt.totalLg)];
+   if(isDie)row.push(j.ac||'');
+   row.push(mt.speed,mt.set,f1(mt.proMin),mt.chang,f1(mt.min),f1(mt.hrs),j.planDate?dmy(j.planDate):'',(j.planFrom||'')+(j.planTo?'–'+j.planTo:''),j.planQty||'',j.planRemarks||'',j.prodCompleteDate?dmy(j.prodCompleteDate):'',producedOf(j.id),j.loginDate||'',j.supplyDate||'');
+   aoa.push(row);});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),m.key);});
+ XLSX.writeFile(wb,'SSL_Planning_Summary_'+todayISO()+'.xlsx');toast('⬇ Excel downloaded (with machine sheets)');}catch(e){toast('Excel failed: '+e.message,'err');}}
+async function exportPDF(ids,fname){if(!window.html2canvas||!window.jspdf){toast('PDF libs not loaded','err');return;}
+ toast('📄 Generating PDF…','info');
+ try{const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});let first=true;
+  for(const id of ids){const el=$(id);if(!el)continue;
+   const wraps=el.querySelectorAll('.tblWrap');wraps.forEach(w=>w.style.overflow='visible');
+   const canvas=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true});
+   wraps.forEach(w=>w.style.overflow='');
+   const img=canvas.toDataURL('image/jpeg',0.92);
+   const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();
+   const w=pw-16,h=canvas.height*w/canvas.width;
+   if(!first)pdf.addPage();first=false;
+   let heightLeft=h,position=8;
+   pdf.addImage(img,'JPEG',8,position,w,h);heightLeft-=(ph-16);
+   while(heightLeft>0){pdf.addPage();position=8-(h-heightLeft);pdf.addImage(img,'JPEG',8,position,w,h);heightLeft-=(ph-16);}}
+  pdf.save(fname);toast('📄 PDF downloaded');}catch(e){toast('PDF failed: '+e.message,'err');}}
+function expSummaryPDF(){exportPDF(['cardSumMaster','cardSumDays','cardSumMW','cardSumTS','cardSumDetail'],'SSL_Planning_Summary_'+todayISO()+'.pdf');}
+function waShare(text){const num=((state.settings.share||{}).wa||'').replace(/\D/g,'');window.open((num?'https://wa.me/'+num+'?text=':'https://wa.me/?text=')+encodeURIComponent(text),'_blank');toast('📲 Opening WhatsApp…','info');}
+function mailShare(subject,body){const to=((state.settings.share||{}).email||'');if(body.length>1800)toast('⚠️ Long email — if truncated, copy & paste.','info');window.location.href='mailto:'+to+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);}
+/* ---- WhatsApp text builders ---- */
+function summaryWAText(){const {rows}=computeSummary();let t='*🧮 SSL PLANNING SUMMARY* — '+dmy(todayISO())+'\n━━━━━━━━━━━━━━\n';
+ rows.forEach(r=>{t+='*'+r.m.key+'*  Jobs '+r.pend.n+' | Die '+r.pend.die+' | Col '+r.pend.col+' | '+fmt(r.pend.m)+' m | '+f1(r.pend.h)+' h\n   M~W '+r.mw.n+' | T~S '+r.ts.n+' | Bal '+r.bal.n+' jobs / '+fmt(r.bal.m)+' m\n';});return t;}
+function vsWAText(){let t='*📅 PLAN vs ACTUAL* — '+dmy(todayISO())+'\n━━━━━━━━━━━━━━\n';const s=vsStats();
+ t+='On Time '+s.ot+' | Delayed '+s.dl+' | Overdue '+s.od+' | In Prog '+s.ip+' | OTP '+s.otp+'%\n\n';
+ state.jobs.filter(j=>j.scheduled).forEach(j=>{const r=vsResult(j);t+='• '+j.sslCode+' ('+mOf(j).key+') Plan '+(j.planDate?dmy(j.planDate):'—')+' '+fmt(j.planQty||j.prodQty)+' → Done '+fmt(producedOf(j.id))+(j.prodCompleteDate?' ('+dmy(j.prodCompleteDate)+')':'')+' | '+r.label+'\n';});return t;}
+function repWAText(){let t='*📑 SSL PRODUCTION REPORT* — '+dmy(todayISO())+'\n━━━━━━━━━━━━━━\n';
+ const f=$('repFrom').value,to=$('repTo').value;
+ if(f||to)t+='Range: '+(f?dmy(f):'…')+' → '+(to?dmy(to):'…')+'\n';
+ MACHINES.forEach(m=>{const ids=new Set(state.jobs.filter(j=>machineOf(j)===m.name).map(j=>j.id));let pr=0,rj=0,po=0;state.jobs.forEach(j=>{if(ids.has(j.id))po+=+j.prodQty||0;});state.logs.forEach(l=>{if(ids.has(l.id===undefined?l.jobId:l.jobId)&&(!f||l.date>=f)&&(!to||l.date<=to)){pr+=+l.prodQty||0;rj+=+l.rejQty||0;}});
+ if(po||pr)t+='*'+m.key+'* PO '+fmt(po)+' | Prod '+fmt(pr)+' | Rej '+fmt(rj)+'\n';});
+ t+='\n*Shift-wise*\n';SHIFTS.forEach(s=>{let pr=0,rj=0;state.logs.forEach(l=>{if(l.shift===s&&(!f||l.date>=f)&&(!to||l.date<=to)){pr+=+l.prodQty||0;rj+=+l.rejQty||0;}});if(pr)t+=s+': '+fmt(pr)+' (Rej '+fmt(rj)+')\n';});return t;}
+function dashWAText(){const totPO=state.jobs.reduce((a,j)=>a+(+j.prodQty||0),0),totProd=state.logs.reduce((a,l)=>a+(+l.prodQty||0),0),totRej=state.logs.reduce((a,l)=>a+(+l.rejQty||0),0);
+ return '*📊 SSL DASHBOARD* — '+dmy(todayISO())+'\nPO '+fmt(totPO)+' | Prod '+fmt(totProd)+' | Rej '+fmt(totRej)+' | FG '+fmt(state.jobs.reduce((a,j)=>a+fgQty(j),0))+'\nOver EDD: '+state.jobs.filter(isOverEDD).length;}
+/* ================= IMPORT ================= */
+const HEADER_ALIASES={wo:['JOB CARD NO','JOB CARD','WORK ORDER'],login:['LOGIN DATE','LOGIN'],ssl:['SSL CODE','SSL-CODE','SSLCODE'],desc:['DESCRIPTION','DESC','JOB NAME'],orderQty:['ORDER QTY','ORDERQTY','PO QTY'],balQty:['BALANCEQTY','BALANCE QTY','BAL QTY'],prodQty:['PROD QTY.','PROD QTY'],status:['STATUS'],supply:['SUPPLY DATES','SUPPLY DATE','SUPPLY'],width:['WIDTH','LABEL WIDTH'],length:['LENGTH','LABEL LENGTH'],ac:['AC','ACROSS'],repeat:['REPEAT+GAP','REPEAT GAP','REPEAT'],supplier:['SUPPLIER','RM SUPPLIER'],partNo:['PART NO.','PART NO'],rmWidth:['WIDTH2','RM WIDTH'],rmType:['RM TYPE'],type:['TYPE'],mc1:['M/C-1','MC-1','MC1','MACHINE','M/C'],mc2:['M/C-2','MC-2','MC2'],rMts:['R.MTS','RMTS']};
+function handleFile(file){const r=new FileReader();r.onload=e=>{try{const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});let imported=0,skipped=0,found=false;
+ const wP=$('incPP').checked,wW=$('incWIP').checked,wR=$('incRFD').checked,skip=$('skipDup').checked;
+ const dup=new Set(state.jobs.map(j=>normStr(j.wo)+'|'+normStr(j.sslCode)+'|'+(+j.prodQty||0)));
+ wb.SheetNames.forEach(nm=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,defval:'',raw:false});
+  const hI=rows.findIndex(r2=>{const u=r2.map(normStr);return u.includes('SSL CODE')||u.includes('SSL-CODE')||(u.includes('DESCRIPTION')&&u.includes('STATUS'));});
+  if(hI<0)return;found=true;const hd=rows[hI].map(normStr);const colOf=k=>hd.findIndex(h=>k.some(x=>h===normStr(x)));const C={};for(const k in HEADER_ALIASES)C[k]=colOf(HEADER_ALIASES[k]);
+  for(let i=hI+1;i<rows.length;i++){const r2=rows[i];if(!r2||r2.every(c=>String(c).trim()===''))continue;const g=k=>C[k]>=0?(r2[C[k]]??''):'';
+   const st=normStr(g('status'));if(!((st==='PP'&&wP)||(st==='WIP'&&wW)||(st==='RFD'&&wR)))continue;
+   const qty=parseNum(g('balQty'))||parseNum(g('prodQty'))||parseNum(g('orderQty'));if(qty<=0)continue;
+   const wo=String(g('wo')||'').trim(),ssl=String(g('ssl')||'').trim();if(!ssl&&!wo)continue;
+   const dk=normStr(wo)+'|'+normStr(ssl)+'|'+qty;if(skip&&dup.has(dk)){skipped++;continue;}dup.add(dk);
+   let mc=normStr(g('mc1')).replace(/\s/g,'');let machine=MC_MAP[mc]||null;
+   if(!machine){for(const s of normStr(wo).split('-'))if(MC_MAP[s]){machine=MC_MAP[s];break;}}
+   if(!machine)machine='Flexo WBT-2';
+   const ac=parseNum(g('ac')),rep=parseNum(g('repeat'));let rM=parseNum(g('rMts'));if(!rM&&rep>0)rM=Math.ceil(qty/((1000/rep)*(ac||1)));
+   state.jobs.push({id:uid(),wo,loginDate:String(g('login')).trim(),sslCode:ssl,desc:String(g('desc')).trim(),prodQty:qty,srcStatus:st,supplyDate:String(g('supply')).trim(),labelWidth:parseNum(g('width')),labelLength:parseNum(g('length')),ac,repeat:rep,supplier:String(g('supplier')).trim(),partNo:String(g('partNo')).trim(),rmWidth:parseNum(g('rmWidth')),rmType:String(g('rmType')).trim(),type:String(g('type')).trim(),machine,machine2:MC_MAP[normStr(g('mc2')).replace(/\s/g,'')]||'',rMts:rM,die:1,colourCount:ac||1,jobCard:'',scheduled:false,prodStartDate:'',prodCompleteDate:'',prodStartDateManual:false,prodCompleteDateManual:false,hold:false});imported++;}});
+ save();renderAll();
+ if(!found){toast('Header not found','err');return;}
+ $('importResult').innerHTML='<div style="border-left:4px solid #22c55e;background:#f0fdf4;border-radius:10px;padding:12px;margin-top:6px"><b>✅ Imported '+imported+'</b> • '+skipped+' dup skipped<br><br><button class="btn primary sm" onclick="go(\'board\')">➡ Schedule</button></div>';
+ toast('✅ Imported '+imported+' jobs');}catch(err){toast('Error: '+err.message,'err');}};r.readAsArrayBuffer(file);}
+const dz=$('dropzone'),fi=$('fileInput');dz.onclick=()=>fi.click();
+dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag');};dz.ondragleave=()=>dz.classList.remove('drag');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);};
+fi.onchange=()=>{if(fi.files[0])handleFile(fi.files[0]);fi.value='';};
+/* ================= DASHBOARD ================= */
+function renderDashboard(){$('topDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' • 4-Shift Ops';
+ const totPO=state.jobs.reduce((a,j)=>a+(+j.prodQty||0),0),totProd=state.logs.reduce((a,l)=>a+(+l.prodQty||0),0),totRej=state.logs.reduce((a,l)=>a+(+l.rejQty||0),0),good=totProd-totRej,eff=totPO?(good/totPO*100):0;
+ $('kpiRow').innerHTML='<div class="kpi blue"><div class="lbl">Jobs</div><div class="val">'+state.jobs.length+'</div></div><div class="kpi"><div class="lbl">PO Qty</div><div class="val">'+fmt(totPO)+'</div></div><div class="kpi green"><div class="lbl">Prod</div><div class="val">'+fmt(totProd)+'</div></div><div class="kpi red"><div class="lbl">Rej</div><div class="val">'+fmt(totRej)+'</div></div><div class="kpi pink"><div class="lbl">FG</div><div class="val">'+fmt(state.jobs.reduce((a,j)=>a+fgQty(j),0))+'</div></div><div class="kpi amber"><div class="lbl">Eff</div><div class="val">'+eff.toFixed(1)+'%</div></div><div class="kpi red"><div class="lbl">Over EDD</div><div class="val">'+state.jobs.filter(isOverEDD).length+'</div></div>';
+ let mh='<table><tr><th>Machine</th><th>PO</th><th>Prod</th><th>FG</th><th>Rej</th><th>Eff%</th></tr>';
+ MACHINES.forEach(m=>{const js=state.jobs.filter(j=>machineOf(j)===m.name);const po=js.reduce((a,j)=>a+(+j.prodQty||0),0),fg=js.reduce((a,j)=>a+fgQty(j),0);const ids=new Set(js.map(j=>j.id));let pr=0,rj=0;state.logs.forEach(l=>{if(ids.has(l.jobId)){pr+=+l.prodQty||0;rj+=+l.rejQty||0;}});
+  mh+='<tr><td style="text-align:left"><b>'+m.name+'</b></td><td class="num">'+fmt(po)+'</td><td class="num">'+fmt(pr)+'</td><td class="num" style="color:#be185d">'+fmt(fg)+'</td><td class="num" style="color:#dc2626">'+fmt(rj)+'</td><td class="num"><b>'+(po?((pr-rj)/po*100).toFixed(1):'0.0')+'%</b></td></tr>';});
+ $('dashMachines').innerHTML=mh+'</table>';
+ let sh='<table><tr><th>Shift</th><th>Entries</th><th>Prod</th><th>Good</th></tr>';SHIFTS.forEach(s=>{let pr=0,rj=0,n=0;state.logs.forEach(l=>{if(l.shift===s){pr+=+l.prodQty||0;rj+=+l.rejQty||0;n++;}});sh+='<tr><td><b>'+s+'</b></td><td class="num">'+n+'</td><td class="num">'+fmt(pr)+'</td><td class="num">'+fmt(pr-rj)+'</td></tr>';});
+ $('dashShifts').innerHTML=sh+'</table>';
+ const sc={};state.jobs.forEach(j=>{sc[jobStatus(j)]=(sc[jobStatus(j)]||0)+1;});const tot=Math.max(1,state.jobs.length);let st='';
+ [['Pending','#d97706'],['Production Started','#2563eb'],['Production Completed','#16a34a'],['On Hold','#94a3b8']].forEach(([s,c])=>{const n=sc[s]||0,p=(n/tot*100).toFixed(0);st+='<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>'+statusBadge(s)+'</span><b>'+n+' ('+p+'%)</b></div><div style="background:#eef1f6;border-radius:99px;height:8px"><div style="height:100%;width:'+p+'%;background:'+c+';border-radius:99px"></div></div></div>';});
+ $('dashStatus').innerHTML=st;
+ const risk=state.jobs.filter(j=>{const dl=daysLeft(j.supplyDate);return (isOverEDD(j)||(dl!==null&&dl<=3))&&jobStatus(j)!=='Production Completed';}).sort((a,b)=>(daysLeft(a.supplyDate)??999)-(daysLeft(b.supplyDate)??999));
+ let rh=risk.length?'<table><tr><th>SSL</th><th>Qty</th><th>Supply</th><th>Days</th><th>M/C</th></tr>':'';
+ risk.slice(0,10).forEach(j=>{const dl=daysLeft(j.supplyDate);rh+='<tr><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td class="num">'+fmt(j.prodQty)+'</td><td>'+esc(j.supplyDate)+'</td><td>'+(dl===null?'—':dl<0?'<span class="badge b-red">OVER</span>':'<span class="badge '+(dl<=1?'b-red':'b-amber')+'">'+dl+'d</span>')+'</td><td>'+mOf(j).key+'</td></tr>';});
+ rh+=risk.length?'</table>':'<p class="muted">✅ No risks</p>';$('dashRisk').innerHTML=rh;}
+function openStatusDetails(){const g={'Pending':[],'Production Started':[],'Production Completed':[],'On Hold':[]};state.jobs.forEach(j=>{if(g[jobStatus(j)])g[jobStatus(j)].push(j);});let h='';
+ for(const s in g){h+='<h4 style="margin:12px 0 8px">'+statusBadge(s)+' — '+g[s].length+'</h4>';if(!g[s].length){h+='<p class="muted">None</p>';continue;}
+  h+='<table><tr><th>SSL</th><th>PO</th><th>Prod</th><th>FG</th><th>M/C</th><th>Done Dt</th></tr>';g[s].forEach(j=>{h+='<tr><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td class="num">'+fmt(j.prodQty)+'</td><td class="num">'+fmt(producedOf(j.id))+'</td><td class="num">'+(fgQty(j)?fmt(fgQty(j)):'—')+'</td><td>'+mOf(j).key+'</td><td>'+(j.prodCompleteDate?dmy(j.prodCompleteDate):'—')+'</td></tr>';});h+='</table>';}
+ $('detailTitle').innerHTML='📌 Job Status';$('detailBody').innerHTML=h;$('detailOverlay').classList.add('open');}
+/* ================= JOBS ================= */
+function renderJobs(){const q=normStr($('jobSearch').value),mf=$('jobMcF').value,sf=$('jobStF').value;
+ let rows=state.jobs.filter(j=>{if(mf&&machineOf(j)!==mf)return false;if(sf&&jobStatus(j)!==sf)return false;if(q&&!(normStr(j.sslCode)+normStr(j.desc)+normStr(j.wo)+normStr(j.supplier)).includes(q))return false;return true;});
+ rows.sort((a,b)=>(daysLeft(a.supplyDate)??9999)-(daysLeft(b.supplyDate)??9999));
+ let h='<tr><th>#</th><th>WO</th><th>SSL</th><th>Description</th><th>PO</th><th>Prod</th><th>FG</th><th>Status</th><th>Plan</th><th>Supply</th><th>M/C</th><th>Mtrs</th><th>Hrs</th><th></th></tr>';
+ rows.forEach((j,i)=>{const mt=jobMetrics(j),fg=fgQty(j);h+='<tr><td>'+(i+1)+'</td><td>'+esc(j.wo||'—')+'</td><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td style="text-align:left">'+esc(j.desc).slice(0,28)+'</td><td class="num">'+fmt(j.prodQty)+'</td><td class="num">'+fmt(producedOf(j.id))+'</td><td class="num" style="color:#be185d">'+(fg?fmt(fg):'—')+'</td><td>'+statusBadge(jobStatus(j))+'</td><td>'+(j.scheduled?'<span class="badge b-blue">'+dmy(j.planDate)+'</span>':'—')+'</td><td>'+esc(j.supplyDate||'—')+'</td><td><span class="badge b-violet">'+mOf(j).key+'</span></td><td class="num">'+fmt(mt.totalLg)+'</td><td class="num">'+f1(mt.hrs)+'</td><td style="white-space:nowrap"><button class="link-btn" onclick="openPlan(\''+j.id+'\')">🗓</button><button class="link-btn" onclick="toggleHold(\''+j.id+'\')">'+(j.hold?'▶️':'⏸')+'</button><button class="link-btn danger" onclick="deleteJob(\''+j.id+'\')">🗑</button></td></tr>';});
+ $('jobsTable').innerHTML=h;
+ $('jobsStat').innerHTML='<span><b>'+rows.length+'</b> of '+state.jobs.length+'</span><span>PO <b>'+fmt(rows.reduce((a,j)=>a+(+j.prodQty||0),0))+'</b></span><span>FG <b>'+fmt(rows.reduce((a,j)=>a+fgQty(j),0))+'</b></span>';}
+function openJobModal(job){editingJobId=job?job.id:null;$('jobModalTitle').textContent=job?'Edit Job':'Add Job';$('jMc').innerHTML=MACHINES.map(m=>'<option>'+m.name+'</option>').join('');
+ const f=(id,v)=>$(id).value=v==null?'':v;f('jWo',job?.wo);f('jLogin',job?.loginDate);f('jSsl',job?.sslCode);f('jDesc',job?.desc);f('jQty',job?.prodQty);f('jSupply',job?.supplyDate);f('jMtrs',job?.rMts);f('jMc',job?machineOf(job):'Flexo WBT-2');$('jobOverlay').classList.add('open');}
+function saveJob(){const ssl=$('jSsl').value.trim(),desc=$('jDesc').value.trim(),qty=+$('jQty').value||0;if(!ssl||!desc||qty<=0){toast('SSL, Desc & Qty required','err');return;}
+ const d={wo:$('jWo').value.trim(),loginDate:$('jLogin').value.trim(),sslCode:ssl,desc,prodQty:qty,supplyDate:$('jSupply').value.trim(),rMts:+$('jMtrs').value||0,machine:$('jMc').value};
+ if(editingJobId)Object.assign(state.jobs.find(j=>j.id===editingJobId),d);else state.jobs.push(Object.assign({id:uid(),die:1,colourCount:1,jobCard:'',scheduled:false,prodStartDate:'',prodCompleteDate:'',prodStartDateManual:false,prodCompleteDateManual:false,hold:false,srcStatus:'PP'},d));
+ save();closeModal('jobOverlay');renderAll();toast('💾 Saved');}
+function deleteJob(id){if(!confirm('Delete job & entries?'))return;state.jobs=state.jobs.filter(j=>j.id!==id);state.logs=state.logs.filter(l=>l.jobId!==id);save();renderAll();}
+function toggleHold(id){const j=state.jobs.find(x=>x.id===id);j.hold=!j.hold;save();renderAll();}
+/* ================= BOARD ================= */
+function renderBoard(){$('boardPills').innerHTML='<div class="pill '+(boardMcFilter===''?'active':'')+'" onclick="boardMcFilter=\'\';renderBoard()">All</div>'+MACHINES.map(m=>'<div class="pill '+(boardMcFilter===m.name?'active':'')+'" onclick="boardMcFilter=\''+m.name+'\';renderBoard()">'+m.key+'</div>').join('');
+ const q=normStr($('bSearch').value),sf=$('bStatus').value;const el=$('board');el.innerHTML='';
+ MACHINES.forEach(m=>{if(boardMcFilter&&m.name!==boardMcFilter)return;
+  let js=state.jobs.filter(j=>!j.scheduled&&!j.hold&&machineOf(j)===m.name);
+  if(q)js=js.filter(j=>(normStr(j.sslCode)+normStr(j.desc)+normStr(j.wo)+normStr(j.supplier)).includes(q));
+  if(sf==='edd')js=js.filter(isOverEDD);
+  js.sort((a,b)=>(daysLeft(a.supplyDate)??9999)-(daysLeft(b.supplyDate)??9999));
+  const tH=js.reduce((a,j)=>a+jobMetrics(j).hrs,0);
+  const col=document.createElement('div');col.className='mcol';
+  const hd=document.createElement('div');hd.className='mcolHead '+m.cls;hd.innerHTML='<span>'+m.name+' ('+m.key+')</span><span>'+js.length+' • '+f1(tH)+'h</span>';col.appendChild(hd);
+  const body=document.createElement('div');body.className='mcolBody';
+  if(!js.length)body.innerHTML='<p class="muted" style="text-align:center;padding:14px">No jobs</p>';
+  js.forEach(j=>{const mt=jobMetrics(j),dl=daysLeft(j.supplyDate),dot=dl===null?'uN':dl<=3?'uR':dl<=7?'uA':'uG';
+   const c=document.createElement('div');c.className='jcard'+(isOverEDD(j)?' edd':'');c.draggable=true;
+   c.innerHTML='<div style="display:flex;justify-content:space-between"><span class="ssl">'+esc(j.sslCode)+'</span><span class="urgency-dot '+dot+'"></span></div><div class="desc">'+esc(j.desc)+'</div><div class="jc-meta"><span>Qty <b>'+fmt(j.prodQty)+'</b></span><span>'+fmt(mt.totalLg)+'m • '+f1(mt.hrs)+'h</span></div><div class="jc-meta"><span>Supply '+esc(j.supplyDate||'—')+'</span></div><div class="jc-actions"><button onclick="event.stopPropagation();openPlan(\''+j.id+'\')">🗓 Schedule</button><button onclick="event.stopPropagation();openLogModal(\''+m.name+'\',\''+j.id+'\')">▶ Output</button></div>';
+   c.onclick=()=>openPlan(j.id);c.ondragstart=e=>e.dataTransfer.setData('text/plain',j.id);body.appendChild(c);});
+  col.appendChild(body);
+  col.ondragover=e=>{e.preventDefault();};
+  col.ondrop=e=>{e.preventDefault();const j=state.jobs.find(x=>x.id===e.dataTransfer.getData('text/plain'));if(j&&!j.scheduled&&machineOf(j)!==m.name){j.machine=m.name;save();renderAll();toast('↔ Moved to '+m.name,'info');}};
+  el.appendChild(col);});}
+/* ================= SCHEDULED ================= */
+function renderScheduled(){const q=normStr($('sSearch').value),mf=$('sMc').value,sf=$('sSt').value;
+ let js=state.jobs.filter(j=>j.scheduled&&!j.hold);
+ if(q)js=js.filter(j=>(normStr(j.sslCode)+normStr(j.desc)+normStr(j.wo)+normStr(j.jobCard)).includes(q));
+ if(mf)js=js.filter(j=>machineOf(j)===mf);if(sf)js=js.filter(j=>jobStatus(j)===sf);
+ const week=getWeek(new Date());
+ $('sDayChips').innerHTML=week.map((d,i)=>{const c=js.filter(j=>j.planDate===isoOf(d)).length;return '<span class="dayChip" style="background:'+DAY_HEX[i]+'14;border-color:'+DAY_HEX[i]+'66;color:'+DAY_HEX[i]+'">'+DAY_NAMES[i]+' '+d.getDate()+' • '+c+'</span>';}).join('');
+ const by={};js.forEach(j=>{(by[j.planDate||'no']=by[j.planDate||'no']||[]).push(j);});
+ const keys=Object.keys(by).sort((a,b)=>a==='no'?1:b==='no'?-1:a.localeCompare(b));
+ const body=$('scheduledBody');body.innerHTML='';
+ if(!keys.length){body.innerHTML='<div class="card"><p class="muted">No scheduled jobs.</p></div>';return;}
+ keys.forEach(k=>{const arr=by[k];const di=k==='no'?-1:dayIdxOfISO(k);const dObj=k==='no'?null:new Date(k+'T00:00');const hex=di>=0?DAY_HEX[di]:'#64748b';
+  const g=document.createElement('div');g.className='dayGroup';g.style.borderColor=hex;
+  g.innerHTML='<div class="dayGroupHead" style="background:'+hex+'14;color:'+hex+'"><span>📅 '+(k==='no'?'No date':DAY_NAMES[di]+' '+dObj.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}))+'</span><span>'+arr.length+' jobs • '+fmt(arr.reduce((a,j)=>a+(+j.prodQty||0),0))+' qty</span></div>';
+  let t='<table><tr><th>M/C</th><th>SSL</th><th>Job Card</th><th>Time</th><th>PO</th><th>Prod</th><th>FG</th><th>Status</th><th>Start</th><th>Done</th><th>Delay</th><th></th></tr>';
+  arr.forEach(j=>{const fg=fgQty(j);const st=jobStatus(j);let dv='—';
+   if(st==='Production Completed'&&j.prodCompleteDate){const d=diffDays(j.prodCompleteDate,j.planDate);dv=d<0?'<span class="badge b-green">'+Math.abs(d)+'d early</span>':d===0?'<span class="badge b-green">On time</span>':'<span class="badge b-red">+'+d+'d</span>';}
+   else{const od=diffDays(todayISO(),j.planDate);if(od>0)dv='<span class="badge b-red">Overdue '+od+'d</span>';}
+   t+='<tr><td><span class="badge b-violet">'+mOf(j).key+'</span></td><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td>'+esc(j.jobCard||'—')+'</td><td>'+(j.planFrom||'')+(j.planTo?'–'+j.planTo:'')+'</td><td class="num">'+fmt(j.prodQty)+'</td><td class="num"><b>'+fmt(producedOf(j.id))+'</b></td><td class="num" style="color:#be185d">'+(fg?'<span class="badge b-fg">'+fmt(fg)+'</span>':'—')+'</td><td>'+statusBadge(st)+'</td><td>'+(j.prodStartDate?dmy(j.prodStartDate):'—')+'</td><td>'+(j.prodCompleteDate?dmy(j.prodCompleteDate):'—')+'</td><td>'+dv+'</td><td style="white-space:nowrap"><button class="link-btn" onclick="openLogModal(\''+machineOf(j)+'\',\''+j.id+'\')">▶</button><button class="link-btn" onclick="openPlan(\''+j.id+'\')">✏️</button><button class="link-btn danger" onclick="unSchedule(\''+j.id+'\')">↩</button></td></tr>';});
+  g.innerHTML+=t+'</table>';body.appendChild(g);});}
+function unSchedule(id){const j=state.jobs.find(x=>x.id===id);if(!j||!confirm('Move back to scheduling?'))return;j.scheduled=false;j.planDate='';save();renderAll();}
+/* ================= PLAN VS ACTUAL ================= */
+function renderVS(){const s=vsStats();
+ $('vsKpis').innerHTML='<div class="kpi green"><div class="lbl">On Time</div><div class="val">'+s.ot+'</div></div><div class="kpi red"><div class="lbl">Delayed</div><div class="val">'+s.dl+'</div></div><div class="kpi amber"><div class="lbl">Overdue</div><div class="val">'+s.od+'</div></div><div class="kpi blue"><div class="lbl">In Prog</div><div class="val">'+s.ip+'</div></div><div class="kpi violet"><div class="lbl">OTP%</div><div class="val">'+s.otp+'%</div></div><div class="kpi red"><div class="lbl">Avg Delay</div><div class="val">'+s.avg+'d</div></div>';
+ let sm='<table><tr><th>Machine</th><th>Planned</th><th>Done</th><th>OnTime</th><th>Late</th><th>Plan Hrs</th><th>Prod</th></tr>';
+ MACHINES.forEach(m=>{const sj=state.jobs.filter(j=>j.scheduled&&machineOf(j)===m.name);let c=0,ot=0,dl=0,h=0,pr=0;sj.forEach(j=>{h+=jobMetrics(j).hrs;pr+=producedOf(j.id);const r=vsResult(j);if(r.key==='ontime'){c++;ot++;}if(r.key==='delayed'){c++;dl++;}});
+  sm+='<tr><td style="text-align:left"><b>'+m.name+'</b></td><td class="num">'+sj.length+'</td><td class="num">'+c+'</td><td class="num" style="color:#16a34a">'+ot+'</td><td class="num" style="color:#dc2626">'+dl+'</td><td class="num">'+f1(h)+'</td><td class="num">'+fmt(pr)+'</td></tr>';});
+ $('vsSummary').innerHTML=sm+'</table>';
+ const q=normStr($('vsSearch').value),mf=$('vsMc').value,rf=$('vsRes').value;
+ let js=state.jobs.filter(j=>j.scheduled);if(q)js=js.filter(j=>(normStr(j.sslCode)+normStr(j.desc)+normStr(j.jobCard)).includes(q));if(mf)js=js.filter(j=>machineOf(j)===mf);
+ js=js.map(j=>({j,r:vsResult(j)}));if(rf)js=js.filter(x=>x.r.label===rf);
+ js.sort((a,b)=>(a.j.planDate||'9999').localeCompare(b.j.planDate||'9999'));
+ let t='<tr><th>M/C</th><th>SSL</th><th>Plan Dt</th><th>Done Dt</th><th>Plan Qty</th><th>Prod</th><th>Variance</th><th>Result</th></tr>';
+ js.forEach(x=>{const j=x.j,r=x.r;let vc='—';if(r.variance!==null)vc=r.variance<0?'<span class="cap-ok">'+Math.abs(r.variance)+'d early</span>':r.variance===0?'0d':'<span class="cap-over">+'+r.variance+'d</span>';else if(r.key==='overdue')vc='<span class="cap-over">+'+diffDays(todayISO(),j.planDate)+'d</span>';
+  t+='<tr><td><span class="badge b-violet">'+mOf(j).key+'</span></td><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td>'+(j.planDate?dmy(j.planDate):'—')+'</td><td>'+(j.prodCompleteDate?dmy(j.prodCompleteDate):'—')+'</td><td class="num">'+fmt(j.planQty||j.prodQty)+'</td><td class="num">'+fmt(producedOf(j.id))+'</td><td>'+vc+'</td><td><span class="badge '+(r.key==='ontime'?'b-green':r.key==='delayed'||r.key==='overdue'?'b-red':r.key==='inprogress'?'b-blue':'b-gray')+'">'+r.label+'</span></td></tr>';});
+ $('vsTable').innerHTML=t;}
+/* ================= SUMMARY ================= */
+function setCap(v){state.settings.capHrs=+v||16;save();renderSummary();}
+function renderSummary(){const {week,rows}=computeSummary();const cap=state.settings.capHrs||16;
+ $('sumWeekLbl').textContent='Week Mon '+week[0].getDate()+' → Sat '+week[5].getDate()+' • Cap '+cap+'h/machine/day';
+ $('sumKpis').innerHTML='<div class="kpi blue"><div class="lbl">Pending Jobs</div><div class="val">'+rows.reduce((a,r)=>a+r.pend.n,0)+'</div></div><div class="kpi"><div class="lbl">Pending Mtrs</div><div class="val">'+fmt(rows.reduce((a,r)=>a+r.pend.m,0))+'</div></div><div class="kpi"><div class="lbl">Pending Hrs</div><div class="val">'+f1(rows.reduce((a,r)=>a+r.pend.h,0))+'</div></div><div class="kpi green"><div class="lbl">Sched This Wk</div><div class="val">'+rows.reduce((a,r)=>a+r.mw.n+r.ts.n,0)+'</div></div><div class="kpi red"><div class="lbl">Over EDD</div><div class="val">'+state.jobs.filter(isOverEDD).length+'</div></div>';
+ let main='<table class="sum"><tr><th class="rk"></th><th colspan="5">TOTAL PENDING ORDER MIS</th><th colspan="5" class="hMw">M ~ W - 3 day Plan</th><th colspan="5" class="hTs">T ~ S - 3 day Plan</th><th colspan="2" class="hBal">BALANCE</th></tr><tr><th class="rk"></th><th>Jobs</th><th>Die</th><th>Col</th><th>Mtrs</th><th>Hrs</th><th>Jobs</th><th>Die</th><th>Col</th><th>Mtrs</th><th>Hrs</th><th>Jobs</th><th>Die</th><th>Col</th><th>Mtrs</th><th>Hrs</th><th>Jobs</th><th>Mtrs</th></tr>';
+ const T=o=>'<td>'+o.n+'</td><td>'+o.die+'</td><td>'+o.col+'</td><td>'+fmt(o.m)+'</td><td>'+f1(o.h)+'</td>';
+ rows.forEach(r=>{main+='<tr><td class="rk">'+r.m.key+'</td>'+T(r.pend)+T(r.mw)+T(r.ts)+'<td class="pink">'+r.bal.n+'</td><td class="pink">'+fmt(r.bal.m)+'</td></tr>';});
+ $('sumMaster').innerHTML=main+'</table>';
+ $('sumDayBand').innerHTML=week.map((d,i)=>'<span class="dayChip" style="background:'+DAY_HEX[i]+'14;border-color:'+DAY_HEX[i]+';color:'+DAY_HEX[i]+'">'+DAY_NAMES[i]+' '+d.getDate()+'</span>').join('');
+ let dw='<table class="sum"><tr><th class="rk"></th>'+week.map((d,i)=>'<th style="background:'+DAY_HEX[i]+'22;color:'+DAY_HEX[i]+';border-bottom:3px solid '+DAY_HEX[i]+'">'+DAY_NAMES[i]+'<br><span style="font-size:9px">'+d.getDate()+'</span></th>').join('')+'<th>Week</th><th class="hCheck">Check</th></tr>';
+ rows.forEach(r=>{const wt=r.weekAgg.reduce((a,o)=>({n:a.n+o.n,m:a.m+o.m,h:a.h+o.h}),{n:0,m:0,h:0});const left=cap*6-wt.h;
+  dw+='<tr><td class="rk">'+r.m.key+'</td>'+r.weekAgg.map((o,i)=>'<td style="background:'+DAY_HEX[i]+'0d">'+(o.n?'<b style="color:'+DAY_HEX[i]+'">'+o.n+'</b><br><span style="font-size:10px">'+fmt(o.m)+'m · '+f1(o.h)+'h</span>':'—')+'</td>').join('')+'<td><b>'+wt.n+'</b><br><span style="font-size:10px">'+fmt(wt.m)+'m · '+f1(wt.h)+'h</span></td><td class="'+(left<0?'cap-over':'cap-ok')+'">'+f1(left)+'</td></tr>';});
+ $('sumDays').innerHTML=dw+'</table>';
+ const dayTable=(days)=>{let h='<table class="sum"><tr><th class="rk"></th>'+days.map(d=>'<th class="hYellow">'+DAY_NAMES[week.indexOf(d)]+' '+d.getDate()+'</th>').join('')+'<th class="hBlue">3 day Plan</th><th class="hCheck">Check</th></tr>';
+  rows.forEach(r=>{const plan=days.map(d=>r.weekAgg[week.indexOf(d)]);const pj=plan.reduce((a,o)=>a+o.n,0),pm=plan.reduce((a,o)=>a+o.m,0),ph=plan.reduce((a,o)=>a+o.h,0);const left=cap*3-ph;
+   h+='<tr><td class="rk">'+r.m.key+'</td>'+plan.map(o=>'<td>'+(o.n?'<b>'+o.n+'</b><br><span style="font-size:10px">'+fmt(o.m)+'m · '+f1(o.h)+'h</span>':'')+'</td>').join('')+'<td class="blue"><b>'+pj+'</b><br><span style="font-size:10px">'+fmt(pm)+'m · '+f1(ph)+'h</span></td><td class="'+(left<0?'cap-over':'cap-ok')+'">'+f1(left)+'</td></tr>';});
+  return h+'</table>';};
+ $('mwTitle').textContent='Mon–Wed Plan (M~W)';$('tsTitle').textContent='Thu–Sat Plan (T~S)';
+ $('sumMW').innerHTML=dayTable(week.slice(0,3));$('sumTS').innerHTML=dayTable(week.slice(3));
+ $('sumMcTabs').innerHTML=MACHINES.map(m=>'<div class="pill '+(sumMc===m.key?'active':'')+'" onclick="sumMc=\''+m.key+'\';renderSummary()">'+m.key+'</div>').join('');
+ const m=MACHINES.find(x=>x.key===sumMc)||MACHINES[0];const isDie=m.key==='SR'||m.key==='FB';
+ const jobs=state.jobs.filter(j=>machineOf(j)===m.name&&!j.hold&&jobStatus(j)!=='Production Completed');
+ let d='<table class="sum"><tr><th colspan="4" style="background:#dbeafe">Customer Req.</th><th colspan="6" style="background:#dcfce7">Material Req.</th><th colspan="'+(isDie?7:6)+'" style="background:#fef3c7">'+m.key+' Prod Time</th><th colspan="4" style="background:#ede9fe">PLAN</th><th colspan="2" style="background:#fce7f3">Results</th><th colspan="2" style="background:#e2e8f0">Dates</th></tr>';
+ d+='<tr><th>SSL</th><th>ERP JC</th><th>SIZE</th><th>QTY</th><th>Supplier</th><th>Type</th><th>W mm</th><th>Prod Lg</th><th>Wast</th><th>Total</th>'+(isDie?'<th>UPS</th>':'')+'<th>SPD</th><th>SET</th><th>PRO</th><th>CHG</th><th>MIN</th><th>HR</th><th>Dt.</th><th>From~To</th><th>QTY</th><th>Remarks</th><th>Done Dt</th><th>Done Qty</th><th>Login</th><th>Supply</th></tr>';
+ jobs.forEach(j=>{const mt=jobMetrics(j);
+  d+='<tr><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td>'+esc(j.wo||'')+'</td><td>'+(j.labelWidth||'')+'X'+(j.labelLength||'')+'</td><td class="num">'+fmt(j.prodQty)+'</td><td>'+esc(j.supplier||'')+'</td><td>'+esc(j.rmType||j.type||'')+'</td><td>'+ (j.rmWidth||'')+'</td><td class="num">'+fmt(mt.prodLg)+'</td><td class="num">'+fmt(mt.wastLg)+'</td><td class="num">'+fmt(mt.totalLg)+'</td>'+(isDie?'<td>'+(j.ac||'')+'</td>':'')+'<td>'+mt.speed+'</td><td>'+mt.set+'</td><td>'+f1(mt.proMin)+'</td><td>'+mt.chang+'</td><td>'+f1(mt.min)+'</td><td>'+f1(mt.hrs)+'</td><td>'+(j.planDate?dmy(j.planDate):'')+'</td><td>'+(j.planFrom||'')+(j.planTo?'–'+j.planTo:'')+'</td><td class="num">'+(j.planQty?fmt(j.planQty):'')+'</td><td style="text-align:left">'+esc(j.planRemarks||'')+'</td><td>'+(j.prodCompleteDate?dmy(j.prodCompleteDate):'')+'</td><td class="num">'+fmt(producedOf(j.id))+'</td><td>'+esc(j.loginDate||'')+'</td><td>'+esc(j.supplyDate||'')+'</td></tr>';});
+ const eddJ=jobs.filter(isOverEDD);const em=eddJ.reduce((a,j)=>a+jobMetrics(j).totalLg,0),eh=eddJ.reduce((a,j)=>a+jobMetrics(j).hrs,0);
+ d+='<tr><td colspan="'+(isDie?29:28)+'" style="text-align:right;color:#b91c1c;font-weight:800;background:#fef2f2">'+m.key+' - '+eddJ.length+' Jobs - '+fmt(em)+' Mtrs - '+f1(eh)+' Hrs Over EDD</td></tr>';
+ $('sumDetail').innerHTML=d+'</table>';
+ let eh2='';MACHINES.forEach(mm=>{const ej=state.jobs.filter(j=>machineOf(j)===mm.name).filter(isOverEDD);if(ej.length){const a=agg(ej);eh2+='<div class="eddAlert">'+mm.key+' — '+a.n+' Jobs • '+fmt(a.m)+' Mtrs • '+f1(a.h)+' Hrs Over EDD</div>';}});
+ $('sumEDD').innerHTML=eh2||'<p class="muted">✅ None over EDD</p>';}
+function openEDDDetails(){const edd=state.jobs.filter(isOverEDD).sort((a,b)=>(daysLeft(a.supplyDate)??0)-(daysLeft(b.supplyDate)??0));
+ let h='<table><tr><th>M/C</th><th>SSL</th><th>PO</th><th>Mtrs</th><th>Supply</th><th>Over</th></tr>';
+ edd.forEach(j=>{h+='<tr><td>'+mOf(j).key+'</td><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td class="num">'+fmt(j.prodQty)+'</td><td class="num">'+fmt(jobMetrics(j).totalLg)+'</td><td>'+esc(j.supplyDate)+'</td><td><span class="badge b-red">'+Math.abs(daysLeft(j.supplyDate))+'d</span></td></tr>';});
+ $('detailTitle').innerHTML='🚨 Over EDD';$('detailBody').innerHTML=h+'</table>';$('detailOverlay').classList.add('open');}
+/* ================= LOGS ================= */
+function openLogModal(machine,jobId){$('lMc').innerHTML='<option value="">Select…</option>'+MACHINES.map(m=>'<option>'+m.name+'</option>').join('');$('lDate').value=todayISO();['lProd','lOp','lRem'].forEach(id=>$(id).value='');$('lRej').value=0;
+ if(machine)$('lMc').value=machine;fillLogJobs();if(jobId)$('lJob').value=jobId;logJobInfo();$('logOverlay').classList.add('open');}
+function fillLogJobs(){const m=$('lMc').value,s=$('lJob');if(!m){s.innerHTML='<option value="">Select machine…</option>';return;}
+ const js=state.jobs.filter(j=>machineOf(j)===m).sort((a,b)=>(b.scheduled?1:0)-(a.scheduled?1:0)||(daysLeft(a.supplyDate)??9999)-(daysLeft(b.supplyDate)??9999));
+ s.innerHTML='<option value="">Select job…</option>'+js.map(j=>'<option value="'+j.id+'">'+esc(j.sslCode)+' — '+esc(j.desc).slice(0,28)+' (PO '+fmt(j.prodQty)+')</option>').join('');}
+function logJobInfo(){const j=state.jobs.find(x=>x.id===$('lJob').value),el=$('lInfo');if(!j){el.textContent='';return;}
+ const done=producedOf(j.id),en=+$('lProd').value||0,fgA=Math.max(0,done+en-(+j.prodQty||0));
+ el.innerHTML='PO <b>'+fmt(j.prodQty)+'</b> • Done <b>'+fmt(done)+'</b> • Bal <b>'+fmt(Math.max(0,j.prodQty-done))+'</b>'+(en&&fgA?' • <b style="color:#be185d">FG +'+fmt(fgA)+'</b>':'');}
+function saveLog(){const date=$('lDate').value,shift=$('lShift').value,m=$('lMc').value,jobId=$('lJob').value,prod=+$('lProd').value||0,rej=+$('lRej').value||0;
+ if(!date||!m||!jobId||prod<=0){toast('Date, Machine, Job & Qty required','err');return;}
+ const before=jobStatus(state.jobs.find(x=>x.id===jobId));
+ state.logs.push({id:uid(),jobId,date,shift,machine:m,prodQty:prod,rejQty:rej,operator:$('lOp').value.trim()||'—',remarks:$('lRem').value.trim(),ts:new Date().toISOString()});
+ const j=state.jobs.find(x=>x.id===jobId);recalcJobDates(j);save();closeModal('logOverlay');renderAll();
+ const after=jobStatus(j);toast('✅ Logged '+fmt(prod)+' — '+shift);
+ if(after!==before)toast('🔄 '+before+' → '+after,'info');
+ if(after==='Production Completed')toast('🎉 '+esc(j.sslCode)+' COMPLETED');}
+function recalcJobDates(j){const logs=state.logs.filter(l=>l.jobId===j.id).sort((a,b)=>(a.date+(a.ts||'')).localeCompare(b.date+(b.ts||'')));
+ if(!j.prodStartDateManual)j.prodStartDate=logs.length?logs[0].date:'';
+ const po=+j.prodQty||0;let cum=0,cd='';for(const l of logs){cum+=+l.prodQty||0;if(po>0&&cum>=po){cd=l.date;break;}}
+ if(!j.prodCompleteDateManual)j.prodCompleteDate=cd;}
+function renderLogs(){const mf=$('logMcF').value,sf=$('logShF').value,df=$('logDateF').value;
+ const rows=state.logs.filter(l=>(!mf||l.machine===mf)&&(!sf||l.shift===sf)&&(!df||l.date===df)).sort((a,b)=>b.date.localeCompare(a.date));
+ let h='<tr><th>Date</th><th>Shift</th><th>M/C</th><th>SSL</th><th>Operator</th><th>Prod</th><th>Rej</th><th>Good</th><th></th></tr>';
+ rows.forEach(l=>{const j=state.jobs.find(x=>x.id===l.jobId);h+='<tr><td>'+l.date+'</td><td>'+l.shift+'</td><td><span class="badge b-violet">'+(j?mOf(j).key:'?')+'</span></td><td style="text-align:left"><b>'+esc(j?.sslCode||'?')+'</b></td><td>'+esc(l.operator)+'</td><td class="num"><b>'+fmt(l.prodQty)+'</b></td><td class="num" style="color:#dc2626">'+fmt(l.rejQty)+'</td><td class="num" style="color:#16a34a">'+fmt(l.prodQty-l.rejQty)+'</td><td><button class="link-btn danger" onclick="deleteLog(\''+l.id+'\')">🗑</button></td></tr>';});
+ $('logsTable').innerHTML=h;}
+function deleteLog(id){if(!confirm('Delete entry?'))return;const l=state.logs.find(x=>x.id===id);const j=l?state.jobs.find(x=>x.id===l.jobId):null;state.logs=state.logs.filter(x=>x.id!==id);if(j)recalcJobDates(j);save();renderAll();}
+/* ================= PLAN MODAL ================= */
+function autoWaste(){$('pWastlg').value=Math.ceil((+$('pProdlg').value||0)*0.05);}
+function planPreview(){const p=+$('pProdlg').value||0,w=+$('pWastlg').value||0,sp=+$('pSpeed').value||0,se=+$('pSet').value||0,ch=+$('pChang').value||0;
+ const t=p+w,pro=sp>0?t/sp:0,mn=se+pro+ch;$('pTotallg').textContent=fmt(t);$('pPromin').textContent=f1(pro);$('pMin').textContent=f1(mn);$('pHr').textContent=(mn/60).toFixed(2);}
+function openPlan(id){const j=state.jobs.find(x=>x.id===id);if(!j)return;planJobId=id;const mt=jobMetrics(j),auto=(()=>{const logs=state.logs.filter(l=>l.jobId===j.id).sort((a,b)=>a.date.localeCompare(b.date));const po=+j.prodQty||0;let cum=0,cd='';for(const l of logs){cum+=+l.prodQty||0;if(po>0&&cum>=po){cd=l.date;break;}}return{start:logs.length?logs[0].date:'',comp:cd};})();
+ $('pTitleCode').textContent=j.sslCode;$('pClearBtn').style.display=j.scheduled?'inline-flex':'none';
+ $('pSsl').value=j.sslCode;$('pWo').value=j.wo||'—';$('pJobcard').value=j.jobCard||'';$('pQty').value=fmt(j.prodQty);
+ $('pDesc').value=(j.labelWidth||'?')+' X '+(j.labelLength||'?')+' MM — '+j.desc;
+ $('pSup').value=j.supplier||'—';$('pType').value=(j.rmType||'')+' '+(j.type||'');$('pWmm').value=j.rmWidth||'—';$('pUps').value=j.ac||1;
+ $('pProdlg').value=mt.prodLg;$('pWastlg').value=j.wastLg||Math.ceil((+j.rMts||0)*0.05);
+ $('pDie').value=j.die!=null?j.die:1;$('pColour').value=j.colourCount!=null?j.colourCount:(j.ac||1);
+ $('pSpeed').value=j.speedPlan||mOf(j).speed;$('pSet').value=j.setMin!=null?j.setMin:30;$('pChang').value=j.changMin!=null?j.changMin:15;
+ $('pTimeTitle').textContent=mOf(j).name+' ('+mOf(j).key+') Production Time';
+ $('pDate').value=j.planDate||'';$('pFrom').value=j.planFrom||'';$('pTo').value=j.planTo||'';$('pPqty').value=j.planQty||j.prodQty;$('pPrem').value=j.planRemarks||'';
+ $('pProdStart').value=j.prodStartDate||'';$('pProdComplete').value=j.prodCompleteDate||'';
+ $('pAutoStart').textContent=auto.start?dmy(auto.start):'—';$('pAutoComplete').textContent=auto.comp?dmy(auto.comp):'—';
+ planPreview();$('planOverlay').classList.add('open');}
+function savePlan(){const j=state.jobs.find(x=>x.id===planJobId);if(!j)return;const date=$('pDate').value;if(!date){toast('Select Plan Date','err');return;}
+ j.jobCard=$('pJobcard').value.trim();j.rMts=+$('pProdlg').value||0;j.wastLg=+$('pWastlg').value||0;j.die=+$('pDie').value||0;j.colourCount=+$('pColour').value||0;j.ac=+$('pUps').value||j.ac;
+ j.speedPlan=+$('pSpeed').value||0;j.setMin=+$('pSet').value||0;j.changMin=+$('pChang').value||0;
+ j.planDate=date;j.planFrom=$('pFrom').value;j.planTo=$('pTo').value;j.planQty=+$('pPqty').value||0;j.planRemarks=$('pPrem').value;j.scheduled=true;
+ const ps=$('pProdStart').value,pc=$('pProdComplete').value;j.prodStartDateManual=!!ps;j.prodCompleteDateManual=!!pc;
+ if(ps)j.prodStartDate=ps;if(pc)j.prodCompleteDate=pc;recalcJobDates(j);
+ save();closeModal('planOverlay');renderAll();toast('🗓 Scheduled '+dmy(date)+' ('+mOf(j).key+')');}
+function clearPlan(){const j=state.jobs.find(x=>x.id===planJobId);if(!j)return;j.planDate='';j.planFrom='';j.planTo='';j.planQty=0;j.planRemarks='';j.scheduled=false;save();closeModal('planOverlay');renderAll();}
+/* ================= REPORTS ================= */
+function renderReports(){const f=$('repFrom').value,to=$('repTo').value;
+ const inR=d=>(!f||d>=f)&&(!to||d<=to);
+ const logs=state.logs.filter(l=>inR(l.date));
+ let mh='<table><tr><th>Machine</th><th>Entries</th><th>Prod</th><th>Rej</th><th>Good</th></tr>';
+ MACHINES.forEach(m=>{const ml=logs.filter(l=>l.machine===m.name);const pr=ml.reduce((a,l)=>a+(+l.prodQty||0),0),rj=ml.reduce((a,l)=>a+(+l.rejQty||0),0);
+  mh+='<tr><td style="text-align:left"><b>'+m.name+'</b></td><td class="num">'+ml.length+'</td><td class="num">'+fmt(pr)+'</td><td class="num" style="color:#dc2626">'+fmt(rj)+'</td><td class="num" style="color:#16a34a">'+fmt(pr-rj)+'</td></tr>';});
+ $('repMachines').innerHTML=mh+'</table>';
+ let sh='<table><tr><th>Shift</th><th>Entries</th><th>Prod</th><th>Good</th></tr>';SHIFTS.forEach(s=>{const sl=logs.filter(l=>l.shift===s);const pr=sl.reduce((a,l)=>a+(+l.prodQty||0),0),rj=sl.reduce((a,l)=>a+(+l.rejQty||0),0);sh+='<tr><td><b>'+s+'</b></td><td class="num">'+sl.length+'</td><td class="num">'+fmt(pr)+'</td><td class="num">'+fmt(pr-rj)+'</td></tr>';});
+ $('repShifts').innerHTML=sh+'</table>';
+ let js=state.jobs;if(f||to)js=js.filter(j=>inR(j.planDate)||inR(j.prodCompleteDate)||inR(j.prodStartDate));
+ let jh='<table><tr><th>SSL</th><th>PO</th><th>Prod</th><th>FG</th><th>Plan</th><th>Done</th><th>M/C</th><th>Status</th></tr>';
+ js.forEach(j=>{jh+='<tr><td style="text-align:left"><b>'+esc(j.sslCode)+'</b></td><td class="num">'+fmt(j.prodQty)+'</td><td class="num">'+fmt(producedOf(j.id))+'</td><td class="num">'+(fgQty(j)?fmt(fgQty(j)):'—')+'</td><td>'+(j.planDate?dmy(j.planDate):'—')+'</td><td>'+(j.prodCompleteDate?dmy(j.prodCompleteDate):'—')+'</td><td>'+mOf(j).key+'</td><td>'+statusBadge(jobStatus(j))+'</td></tr>';});
+ $('repJobs').innerHTML=jh+'</table>';}
+/* ================= BACKUP / DEMO ================= */
+function exportBackup(){const b=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),...state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='SSL_Backup_'+todayISO()+'.json';a.click();}
+function restoreBackup(file){if(!file)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(!d.jobs)throw 0;state={jobs:d.jobs,logs:d.logs||[],settings:d.settings||{capHrs:16,share:{}}};state.jobs.forEach(recalcJobDates);save();renderAll();toast('✅ Restored');}catch(x){toast('Invalid file','err');}};r.readAsText(file);}
+function clearAll(){if(!confirm('Delete ALL data?'))return;if(!confirm('Sure?'))return;state={jobs:[],logs:[],settings:{capHrs:16,share:{wa:'',email:''}}};save();renderAll();}
+function loadDemo(){if(state.jobs.length&&!confirm('Add sample data?'))return;
+ const mc={'NP':'Flexo Nilpeter','FL1':'Flexo WBT-1','FL2':'Flexo WBT-2','SR':'Semi Rotary','FB':'Semi Rotary RK','KON':'Konica Digital'};
+ [['1080','SSL-5-8','146X82MM Allwin Gold 1Lt',20000,'22.08.2026',1778,'NP'],['1083','SSL-5-7','109X68MM Allwin Gold 500ml',10000,'22.08.2026',762,'NP'],['','SSL-65-9','41X65MM',1000000,'22.08.2026',11500,'NP'],['J01000','SSL-85-1','50X20MM PET',400000,'07.08.2026',3067,'FL2'],['','SSL-G2-62','75X100MM',92000,'15.08.2026',4770,'FL2'],['','SSL-1-37','115X20MM',5000,'08.08.2026',115,'SR'],['1075','SSL-14-13','50MMX8MM',276000,'22.08.2026',1012,'SR'],['1029','SSL-35-5','30X30MM NT PLAIN',100000,'16.08.2026',825,'FB']].forEach(d=>state.jobs.push({id:uid(),wo:d[0],sslCode:d[1],desc:d[2],prodQty:d[3],supplyDate:d[4],rMts:d[5],machine:mc[d[6]],die:1,colourCount:1,jobCard:'',scheduled:false,prodStartDate:'',prodCompleteDate:'',prodStartDateManual:false,prodCompleteDateManual:false,hold:false,srcStatus:'PP'}));
+ const by=c=>state.jobs.find(j=>j.sslCode===c);
+ const plan=(c,off,f,t)=>{const j=by(c);if(j){j.planDate=iso(off);j.planFrom=f;j.planTo=t;j.planQty=j.prodQty;j.scheduled=true;j.jobCard='AUG2-'+c;}};
+ plan('SSL-5-8',0,'09:00','11:00');plan('SSL-85-1',0,'09:00','10:30');plan('SSL-1-37',0,'14:00','16:00');plan('SSL-65-9',1,'09:00','17:00');plan('SSL-G2-62',1,'11:00','13:00');plan('SSL-14-13',2,'09:00','14:00');
+ const j1=by('SSL-85-1');if(j1){state.logs.push({id:uid(),jobId:j1.id,date:iso(-1),shift:'Shift 1',machine:j1.machine,prodQty:380000,rejQty:8000,operator:'ThiruMurugan',remarks:'',ts:new Date().toISOString()});state.logs.push({id:uid(),jobId:j1.id,date:todayISO(),shift:'Shift 3',machine:j1.machine,prodQty:35000,rejQty:1200,operator:'Elumalai',remarks:'FG',ts:new Date().toISOString()});recalcJobDates(j1);}
+ const j2=by('SSL-G2-62');if(j2){state.logs.push({id:uid(),jobId:j2.id,date:todayISO(),shift:'Shift 2',machine:j2.machine,prodQty:30000,rejQty:500,operator:'Sathya',remarks:'',ts:new Date().toISOString()});recalcJobDates(j2);}
+ save();renderAll();toast('🎬 Demo loaded');}
+/* ================= INIT ================= */
+function renderAll(){state.jobs.forEach(recalcJobDates);renderDashboard();renderJobs();renderBoard();renderScheduled();renderVS();renderSummary();renderLogs();renderReports();}
+function fillFilters(){const o=MACHINES.map(m=>'<option>'+m.name+'</option>').join('');
+ ['jobMcF','sMc','vsMc','logMcF'].forEach(id=>$(id).innerHTML='<option value="">All Machines</option>'+o);
+ $('jMc').innerHTML=o;}
+document.querySelectorAll('[data-page]').forEach(a=>a.onclick=()=>go(a.dataset.page));
+document.querySelectorAll('.overlay').forEach(o=>o.onclick=e=>{if(e.target===o)o.classList.remove('open');});
+load();fillFilters();
+$('shWa').value=(state.settings.share||{}).wa||'';$('shEmail').value=(state.settings.share||{}).email||'';
+$('fbConfig').value=localStorage.getItem('ssl_firebase_config')||'';
+renderAll();initSync();
+</script>
+</body>
+</html>
